@@ -168,3 +168,21 @@ Live tests write records and comments. Use a disposable Flow instance with
 examples/sales/files.yaml. Set FLOW_TEST_ENDPOINT to its GraphQL URL,
 FLOW_TEST_TOKEN to an admin session and FLOW_TEST_READER to a reader
 session. Without these three values the live cases are skipped.
+
+## Server-side login
+
+After authenticating the user, use an issuer on the server only.
+The [login mutation](graphql.md#delegated-login) defines all input fields,
+defaults, errors and the returned Session. Never expose the issuer to Nuxt
+public runtime config. A user client cannot call login (UNAVAILABLE).
+
+~~~ts
+const issuer = createClient({ endpoint, token: issuerSecret })
+const session = await issuer.login({
+  external: user.id,
+  profile: { name: user.name },
+  scope: ['reader'],
+  ttl: 900,
+})
+const client = createClient({ endpoint, token: session.secret })
+~~~
