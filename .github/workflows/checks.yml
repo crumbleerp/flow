@@ -2,6 +2,7 @@ name: Checks
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -40,7 +41,7 @@ jobs:
           FLOW_TEST_S3: http://127.0.0.1:5000
           FLOW_S3_ACCESS_KEY: test
           FLOW_S3_SECRET_KEY: test
-          FLOW_TEST_DATABASE_URL: postgres://postgres@localhost:${{ job.services.postgres.ports[5432] }}/postgres?sslmode=disable
+          FLOW_TEST_DATABASE_URL: postgres://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres?sslmode=disable
         run: |
           python3 -m venv "$RUNNER_TEMP/moto"
           "$RUNNER_TEMP/moto/bin/pip" install -q 'moto[server]==5.2.7'
@@ -64,7 +65,7 @@ jobs:
           pnpm typecheck
       - name: Test SDK and Nuxt against Flow
         env:
-          FLOW_DATABASE_URL: postgres://postgres@localhost:${{ job.services.postgres.ports[5432] }}/postgres?sslmode=disable
+          FLOW_DATABASE_URL: postgres://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres?sslmode=disable
           FLOW_TEST_ENDPOINT: http://127.0.0.1:61697/graphql
         run: |
           go build -o "$RUNNER_TEMP/flow" ./cmd/flow
@@ -81,3 +82,118 @@ jobs:
           curl --silent --retry 10 --retry-connrefused --retry-delay 1 "$FLOW_TEST_ENDPOINT" >/dev/null
           cd sdk
           pnpm test
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: docker/setup-buildx-action@v4
+      - name: Build release archives
+        run: |
+          version="v0.0.0-rc.${GITHUB_RUN_NUMBER}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
+          scripts/package.sh "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          for zip in dist/assets/*.zip; do unzip -t "$zip"; done
+          for archive in dist/assets/*.tar.gz; do tar -tzf "$archive"; done
+      - name: Pack matching SDK and Nuxt versions
+        run: |
+          npm install --global pnpm@11.8.0
+          pnpm --dir sdk install --frozen-lockfile
+          pnpm --dir sdk build
+          node scripts/pack-sdk.mjs "$VERSION"
+      - name: Smoke test the container and export both architectures
+        run: |
+          args=(-f Dockerfile --build-arg "VERSION=$VERSION" --build-arg "REVISION=$GITHUB_SHA")
+          docker buildx build "${args[@]}" --platform linux/amd64 --load -t flow:check dist/bin/linux
+          test "$(docker run --rm --read-only flow:check --version)" = "flow version $VERSION"
+          docker run --rm --read-only -v "$PWD/examples:/examples:ro" flow:check validate -c /examples/sales/flow.yaml
+          docker buildx build "${args[@]}" --platform linux/amd64,linux/arm64 \
+            --output type=oci,dest=dist/assets/flow.oci.tar dist/bin/linux
+          cd dist/assets
+          sha256sum *.tar.gz *.zip *.tgz flow.oci.tar > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flow-distribution
+          path: dist/assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [go, package]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    concurrency: flow-release
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: flow-distribution
+          path: assets
+      - name: Verify artifact checksums
+        run: |
+          cd assets
+          sha256sum --check SHA256SUMS
+      - name: Publish OCI index to GHCR and assets to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y skopeo
+          fi
+          image="ghcr.io/${GH_REPO,,}"
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'skopeo logout ghcr.io' EXIT
+          src=oci-archive:assets/flow.oci.tar
+          skopeo copy --all "$src" "docker://$image:$VERSION"
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then
+            flags+=(--prerelease)
+          else
+            skopeo copy --all "$src" "docker://$image:latest"
+          fi
+          gh release create "$VERSION" --verify-tag --generate-notes --title "Flow $VERSION" "${flags[@]}" assets/*
+
+  npm:
+    needs: release
+    if: vars.FLOW_PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: flow-distribution
+          path: assets
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish SDK before Nuxt
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          cd assets
+          sha256sum --check SHA256SUMS
+          version="${GITHUB_REF_NAME#v}"
+          channel=latest
+          if [[ "$version" == *-* ]]; then channel=next; fi
+          for pkg in flow flow-nuxt; do
+            npm publish "./crumbleerp-$pkg-$version.tgz" --access public --tag "$channel" --ignore-scripts
+          done

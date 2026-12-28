@@ -34,3 +34,33 @@ docker exec flow /flow migrate status
 
 The default command serves /graphql on port 8080. Apply migrations separately
 before starting a new server. See [upgrade instructions](migrations.md).
+
+## GitHub Actions
+
+Pushes to main and pull requests run the test suite and build a
+`flow-distribution` artifact retained for seven days. Preview builds use
+v0.0.0-rc.RUN_NUMBER. Download the artifact from the Checks run, extract
+it and run `sha256sum --check SHA256SUMS` inside the extracted directory.
+It includes six CLI archives, the two npm tarballs and flow.oci.tar
+with the Linux amd64 and arm64 images.
+
+A push of a matching version tag runs both jobs again. Only after both
+succeed does the release job verify checksums, copy the OCI archive to
+`ghcr.io/crumbleerp/flow:<tag>` and attach all files to a GitHub Release
+with generated notes. Stable tags also update latest. Prereleases leave
+latest untouched. Publish stable tags in ascending order. The repository
+token needs package and contents write permissions for this job. Check
+the visibility of the GHCR package after the first release.
+
+The archive step gives both SDKs the tag version without its leading v
+and pins the Nuxt dependency to that exact SDK version. The checkout is
+unchanged. To reproduce locally run `pnpm --dir sdk build` after installing
+dependencies, then `node scripts/pack-sdk.mjs v0.1.0-rc.0 dist/assets`
+after building the matching binary archives.
+
+Publishing packages to npm is opt-in. Set the repository variable
+FLOW_PUBLISH_NPM to true and configure the NPM_TOKEN secret with permission
+to publish both packages under @crumbleerp. Stable releases use latest,
+prereleases use next. Without this setting the tarballs remain available
+through GitHub Releases. Publication across registries is not atomic.
+Check existing tags and package versions before retrying a partial release.
