@@ -53,6 +53,9 @@ func records() *cobra.Command {
 	read.Flags().StringArrayVar(&list.Where, "where", nil, "record predicate, repeat for AND")
 	read.Flags().StringArrayVar(&list.Order, "order", nil, "sort field, prefix with - for descending, repeatable")
 	read.Flags().StringVar(&list.Stage, "stage", "", "filter by stage")
+	read.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		return validatePage(cmd, list.Limit, "linked", "kind", "stage")
+	}
 	read.Flags().IntVar(&list.Limit, "limit", 100, "maximum records (1-1000)")
 	shift := command("move ID", "Move or reorder a placement", func(ctx context.Context, a *flow.App, arg string) (any, error) {
 		if board == "" || move.Version < 1 {
@@ -163,4 +166,16 @@ func parseFields(sets []string) (flow.Fields, error) {
 		fields[k] = value
 	}
 	return fields, nil
+}
+
+func validatePage(cmd *cobra.Command, limit int, filters ...string) error {
+	if limit < 1 || limit > 1000 {
+		return errors.New("expected limit between 1 and 1000")
+	}
+	for _, flag := range filters {
+		if cmd.Flags().Changed(flag) && cmd.Flags().Lookup(flag).Value.String() == "" {
+			return fmt.Errorf("expected nonempty --%s", flag)
+		}
+	}
+	return nil
 }

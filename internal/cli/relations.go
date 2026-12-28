@@ -18,6 +18,7 @@ func relations() *cobra.Command {
 	})
 	list.Flags().StringVar(&in.Kind, "kind", "", "direction name, defaults to all incident links")
 	list.Flags().StringVar(&after, "after", "", "exclusive relation UUID")
+	list.PreRunE = func(cmd *cobra.Command, _ []string) error { return validatePage(cmd, in.Limit, "kind", "after") }
 	list.Flags().IntVar(&in.Limit, "limit", 100, "visible links per page (1-1000)")
 	link := command("link RECORD", "Create a directed or symmetric link", func(ctx context.Context, a *flow.App, id string) (any, error) {
 		if target == "" || kind == "" {

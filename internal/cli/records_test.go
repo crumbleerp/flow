@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/crumbleerp/flow"
@@ -65,5 +66,19 @@ func TestRecords(t *testing.T) {
 	run(&edges, "relations", "list", id)
 	if len(edges) != 1 || edges[0].Kind != "parent" {
 		t.Fatal(edges)
+	}
+}
+
+func TestInvalidPage(t *testing.T) {
+	for _, args := range [][]string{
+		{"records", "list", "sales", "--limit", "0"},
+		{"records", "list", "sales", "--linked", "", "--kind", ""},
+		{"relations", "list", "id", "--limit", "0"},
+	} {
+		cmd := New()
+		cmd.SetArgs(args)
+		if err := cmd.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), "expected") {
+			t.Fatal(args, err)
+		}
 	}
 }
