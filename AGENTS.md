@@ -2,7 +2,7 @@
 
 `crumbleerp/flow` is a single-tenant headless workflow engine. Go, PostgreSQL,
 YAML, GraphQL, CLI, embedded Go and a TypeScript client with a Nuxt module.
-The repository starts with design documents. The layout and commands below are
+The layout and commands below are
 targets for implementation. Keep this file accurate as packages land.
 
 ## Working agreement
@@ -20,8 +20,9 @@ targets for implementation. Keep this file accurate as packages land.
 
 - Root package `flow` exposes the embedded API. `cmd/flow` wires dependencies and
   runs the server and CLI. Keep business decisions out of entry points.
-- Organize `internal/` by responsibility. Use engine, config, schema, query,
-  postgres, migrations, events, graphql, auth and cli as they become necessary.
+- Keep reusable config, schema, engine, query, expression, workflow, event and
+  identity packages public as needed. Keep postgres, migration, graphql, server
+  and cli adapters internal. Use pgx, Cobra, net/http and log/slog.
   Keep names short and avoid catch-all utils, helpers and common packages.
 - One engine owns authorization, validation, actions and state changes across
   GraphQL, CLI and embedded calls. Adapters only translate inputs and outputs.
@@ -94,7 +95,7 @@ targets for implementation. Keep this file accurate as packages land.
 - Use pnpm, strict TypeScript, explicit public types and inferred string literals.
   Use undefined for absent options. Preserve explicit null where the protocol
   means clear. Nuxt reads runtimeConfig and isolates credentials per request.
-- Keep checks clean with zero errors and warnings. Once Go sources exist, run
+- Keep checks clean with zero errors and warnings. Run
   `gofmt -l .` (empty output), `go vet ./...`, `go test ./...` and
   `go test -race ./...`. Run PostgreSQL integration tests for persistence changes.
 - Use table-driven tests for rules and error paths. Cover concurrency, rollback,
@@ -102,3 +103,18 @@ targets for implementation. Keep this file accurate as packages land.
 - Once SDK packages exist, run their lint, typecheck and test scripts via pnpm.
   Include compile-time tests for accepted and rejected field and stage names.
 - Report exactly what ran and any checks blocked by missing infrastructure.
+
+## Foundation conventions
+
+- Read docs/foundation.md before changing storage or configuration. Use UUIDv7
+  for internal entities. Keep display numbers out of foreign keys. No implicit
+  text-ID migrations. Never treat a renamed field as permission to drop data.
+- Store common identity in flow.records and typed business fields in data.
+  Bind SQL arguments, quote validated identifiers and keep DDL transactional.
+- Use short package and file names. Group methods by receiver. Put types and
+  construction before operations. Split files by responsibility. Avoid
+  redundant package prefixes, speculative interfaces and generated scaffolding.
+- Keep YAML decoding and file access separate from schema rules. Preserve file,
+  line, column and path across includes. Keep validation independent of a DSN.
+- Use the standard Go toolchain and commit go.sum. Keep CLI stdout scriptable,
+  diagnostics on stderr and integration tests isolated from user databases.

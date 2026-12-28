@@ -1,7 +1,7 @@
 # Flow design
 
-This is a design draft. Examples describe candidate syntax. No executable API
-or database schema exists yet.
+This is the target design. Examples describe candidate syntax. See the
+[foundation decisions](foundation.md) for storage and delivery order.
 
 ## Agreed boundaries
 

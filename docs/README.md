@@ -7,6 +7,7 @@ and implementation status as it ships.
 
 | Start here | What you can learn |
 | --- | --- |
+| [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |
 | [Brand](brand.md) | Approved Flow logo and symbol assets |
 | [Design](design.md) | How one record participates in independent processes and how a command commits |
 | [Access](access.md) | Single application setup, built-in admin, optional services, identity, roles and row-level access |
