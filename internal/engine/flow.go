@@ -11,6 +11,7 @@ import (
 
 	"github.com/crumbleerp/flow/event"
 	"github.com/crumbleerp/flow/internal/migration"
+	"github.com/crumbleerp/flow/internal/storage"
 	"github.com/crumbleerp/flow/schema"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -35,6 +36,7 @@ type Placement struct {
 }
 
 type App struct {
+	auth      storage.Credentials
 	pool      *pgxpool.Pool
 	listeners *listeners
 	digest    []byte
@@ -56,6 +58,12 @@ var (
 
 // Open connects a trusted application to Flow. It never applies migrations.
 func Open(ctx context.Context, url string) (*App, error) {
+	return OpenWithStorage(ctx, url, storage.Credentials{})
+}
+func OpenWithStorage(ctx context.Context, url string, auth storage.Credentials) (*App, error) {
+	if (auth.Access == "") != (auth.Secret == "") || auth.Access == "" && auth.Token != "" {
+		return nil, errors.New("incomplete S3 credentials")
+	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
 		return nil, errors.New("invalid database configuration")
@@ -64,7 +72,7 @@ func Open(ctx context.Context, url string) (*App, error) {
 		pool.Close()
 		return nil, errors.New("could not connect to PostgreSQL")
 	}
-	return &App{pool: pool, listeners: &listeners{active: map[*Subscription]struct{}{}}}, nil
+	return &App{auth: auth, pool: pool, listeners: &listeners{active: map[*Subscription]struct{}{}}}, nil
 }
 func (a *App) Records(board string) Records { return Records{app: a, board: board} }
 
@@ -78,6 +86,7 @@ type session struct {
 	access   policy
 	chat     map[string]bool
 	service  string
+	auth     storage.Credentials
 }
 
 func (a *App) manage(ctx context.Context, fn func(session) error) error {
@@ -115,7 +124,7 @@ func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 		if err := decode(raw, &d); err != nil {
 			return err
 		}
-		return fn(session{tx, d, actor, now, revision, &portalRun{}, nil, nil, ""})
+		return fn(session{Tx: tx, def: d, actor: actor, now: now, revision: revision, run: &portalRun{}, auth: a.auth})
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

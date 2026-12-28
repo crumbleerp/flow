@@ -81,7 +81,7 @@ func (e Effects) validate(path string, s Schema, hasSource bool) error {
 
 func systemEvent(name string) bool {
 	switch name {
-	case "record.created", "record.updated", "record.deleted", "record.archived", "record.restored",
+	case "attachment.created", "attachment.deleted", "record.created", "record.updated", "record.deleted", "record.archived", "record.restored",
 		"placement.created", "placement.moved", "placement.reordered", "placement.completed",
 		"stage.entered", "stage.exited", "field.changed", "portal.completed", "portal.opened", "portal.reused",
 		"identity.granted", "key.created", "key.revoked", "key.rotated", "relation.created", "relation.deleted",

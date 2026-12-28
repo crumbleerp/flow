@@ -12,22 +12,23 @@ type ID string
 type Cursor int64
 
 type Event struct {
-	Comment   ID             `json:"comment,omitempty"`
-	Relation  ID             `json:"relation,omitempty"`
-	ID        ID             `json:"id"`
-	Cursor    Cursor         `json:"cursor"`
-	Name      string         `json:"name"`
-	Operation ID             `json:"operation"`
-	Ordinal   int            `json:"ordinal"`
-	Record    ID             `json:"record"`
-	Version   int64          `json:"version"`
-	Actor     string         `json:"actor"`
-	Created   time.Time      `json:"created"`
-	Board     string         `json:"board,omitempty"`
-	Stage     string         `json:"stage,omitempty"`
-	Placement ID             `json:"placement,omitempty"`
-	Visit     ID             `json:"visit,omitempty"`
-	Payload   map[string]any `json:"payload"`
+	Attachment ID             `json:"attachment,omitempty"`
+	Comment    ID             `json:"comment,omitempty"`
+	Relation   ID             `json:"relation,omitempty"`
+	ID         ID             `json:"id"`
+	Cursor     Cursor         `json:"cursor"`
+	Name       string         `json:"name"`
+	Operation  ID             `json:"operation"`
+	Ordinal    int            `json:"ordinal"`
+	Record     ID             `json:"record"`
+	Version    int64          `json:"version"`
+	Actor      string         `json:"actor"`
+	Created    time.Time      `json:"created"`
+	Board      string         `json:"board,omitempty"`
+	Stage      string         `json:"stage,omitempty"`
+	Placement  ID             `json:"placement,omitempty"`
+	Visit      ID             `json:"visit,omitempty"`
+	Payload    map[string]any `json:"payload"`
 }
 
 type Filter struct {

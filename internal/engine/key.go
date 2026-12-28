@@ -46,7 +46,7 @@ func digest(secret string) []byte {
 
 // WithKey borrows the host pool. Only the original host owns its lifetime.
 func (a *App) WithKey(secret string) *App {
-	return &App{pool: a.pool, listeners: a.listeners, digest: digest(secret)}
+	return &App{auth: a.auth, pool: a.pool, listeners: a.listeners, digest: digest(secret)}
 }
 
 const keyColumns = "id::text,name,coalesce(subject::text,''),service,roles,assign,expires,revoked"

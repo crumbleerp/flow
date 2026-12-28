@@ -8,6 +8,7 @@ import (
 	"github.com/crumbleerp/flow/event"
 	"github.com/crumbleerp/flow/internal/engine"
 	"github.com/crumbleerp/flow/internal/graphql"
+	"github.com/crumbleerp/flow/internal/storage"
 )
 
 // Open connects a trusted host to the applied configuration.
@@ -16,7 +17,17 @@ func Open(ctx context.Context, url string) (*App, error) {
 	return engine.Open(ctx, url)
 }
 
+// OpenWithStorage configures runtime credentials. The migrated YAML selects the bucket.
+func OpenWithStorage(ctx context.Context, url string, auth Credentials) (*App, error) {
+	return engine.OpenWithStorage(ctx, url, auth)
+}
+
 type (
+	Credentials = storage.Credentials
+	File        = engine.File
+	Upload      = engine.Upload
+	Ticket      = engine.Ticket
+
 	Scope        = engine.Scope
 	Comment      = engine.Comment
 	Part         = engine.Part
@@ -58,6 +69,9 @@ type (
 )
 
 var (
+	ErrDisabled       = engine.ErrDisabled
+	ErrFile           = storage.ErrInvalid
+	ErrStorage        = storage.ErrUnavailable
 	ErrReference      = engine.ErrReference
 	ErrComment        = engine.ErrComment
 	ErrResolved       = engine.ErrResolved

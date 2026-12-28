@@ -86,7 +86,7 @@ func open(ctx context.Context) (*flow.App, func(), error) {
 	if url == "" {
 		return nil, nil, errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
 	}
-	host, err := flow.Open(ctx, url)
+	host, err := flow.OpenWithStorage(ctx, url, flow.Credentials{Access: os.Getenv("FLOW_S3_ACCESS_KEY"), Secret: os.Getenv("FLOW_S3_SECRET_KEY"), Token: os.Getenv("FLOW_S3_SESSION_TOKEN")})
 	if err != nil {
 		return nil, nil, err
 	}

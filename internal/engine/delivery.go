@@ -34,10 +34,10 @@ func (s session) visibleEvent(ctx context.Context, e *event.Event) (bool, error)
 	if s.access == nil {
 		return true, nil
 	}
-	if e.Comment != "" {
+	if e.Comment != "" || e.Attachment != "" {
 		kind, _ := e.Payload["scope"].(string)
 		id, _ := e.Payload["target"].(string)
-		_, _, err := s.discussion(ctx, Scope{kind, id}, true)
+		_, _, err := s.owner(ctx, Scope{kind, id}, true)
 		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrDenied) || errors.Is(err, ErrMissing) {
 			return false, nil
 		}

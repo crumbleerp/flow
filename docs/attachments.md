@@ -99,3 +99,37 @@ GET URLs expire in five minutes and request attachment disposition. Keep
 the bucket private. Grant the backend GetObject, PutObject and DeleteObject
 on both pending/ and ready/ below the configured prefix. For browser uploads
 configure bucket CORS for the application origin, PUT and Content-Type.
+
+## Embedded operations
+
+Use `flow.OpenWithStorage(ctx, url, flow.Credentials{Access: access, Secret: secret})`.
+Token optionally supplies a temporary session token. The CLI uses
+FLOW_S3_ACCESS_KEY, FLOW_S3_SECRET_KEY and optionally FLOW_S3_SESSION_TOKEN.
+Never put credentials in YAML. Missing storage returns ErrDisabled, missing
+runtime credentials for signing return ErrStorage. Partial credentials fail
+at startup. Existing discussions remain readable with no credentials.
+
+~~~go
+ticket, err := app.Upload(ctx, flow.Upload{
+    Scope: flow.Scope{Type: "card", ID: string(card.ID)},
+    Name: "notes.txt", Type: "text/plain", Size: 5,
+})
+~~~
+
+PUT the five bytes of hello to ticket.URL with Content-Type text/plain.
+Call Confirm(ctx, ticket.ID) as the uploader. Repeating confirm returns
+the same File. Files(ctx, card.ID, after, limit) returns confirmed direct
+files in ascending UUID order. Use an empty after for the first page,
+then the last file ID. Limit 1–1000 defaults to 100 for zero. Download(ctx,
+file.ID) returns a Ticket with ID and URL after checking current access.
+DeleteFile(ctx, file.ID) removes a direct file for its author or admin.
+Archive hides links until restore. Terminal deletion preserves them for audit.
+Existing signed URLs remain valid until expiry. File operations do not
+change card versions. File state is implicit in the operation result.
+
+Upload requires a filename of 1–255 bytes without path separators, size
+1–104857600 bytes and a lowercase MIME type without parameters. Use a type
+recognized by Go's http.DetectContentType, or application/octet-stream for
+opaque files. Signature checks are not malware scanning. A mismatch returns
+ErrFile. Upload URLs require the original size and type. The application
+must protect both kinds of signed URLs as temporary credentials.

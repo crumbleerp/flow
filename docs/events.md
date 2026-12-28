@@ -159,3 +159,10 @@ Archived and deleted endpoints hide these events from restricted sessions.
 See [thread events](discussion.md#grants-and-events). Comment and thread
 changes have their own history target and an optional comment UUID in the
 envelope. Record filters include placement and record discussions.
+
+## Attachments
+
+attachment.created and attachment.deleted carry the attachment UUID in
+Event.Attachment. The payload contains only scope and target. Card events
+require view, files and events on the same active placement. No signed
+URLs, filenames, credentials or object paths are persisted in events.
