@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createClient } from '../dist/index.js'
 
-const { FLOW_ENDPOINT: endpoint, FLOW_TOKEN: token, FLOW_READER: reader } = process.env
+const {
+  FLOW_TEST_ENDPOINT: endpoint,
+  FLOW_TEST_TOKEN: token,
+  FLOW_TEST_READER: reader,
+} = process.env
 test('Flow sales lifecycle, subscriptions, relations and permissions', {
   skip: !token || !reader || !endpoint,
   timeout: 15000,
