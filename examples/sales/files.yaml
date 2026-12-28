@@ -1,0 +1,13 @@
+include: [discussion.yaml]
+storage:
+  s3:
+    endpoint: http://127.0.0.1:9000
+    region: us-east-1
+    bucket: flow
+roles:
+  contributor:
+    extends: [reviewer]
+    boards:
+      sales:
+        allow: [files]
+        where: 'record.amount < 1000'

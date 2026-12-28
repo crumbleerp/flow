@@ -9,6 +9,7 @@ import (
 )
 
 type Definition struct {
+	Storage   *Storage            `json:",omitempty"`
 	Relations map[string]Relation `json:",omitempty"`
 	Version   int
 	Schemas   map[string]Schema
@@ -38,6 +39,11 @@ func invalid(path, reason string) error { return &Error{path, reason} }
 var name = regexp.MustCompile("^[a-z][a-z0-9_]{0,62}$")
 
 func (d Definition) Validate() error {
+	if d.Storage != nil {
+		if err := d.Storage.S3.validate(); err != nil {
+			return err
+		}
+	}
 	if d.Version != 1 {
 		return invalid("version", "only version 1 is supported")
 	}

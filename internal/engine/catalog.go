@@ -44,7 +44,7 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 				rules = []rule{{Grant: schema.Grant{Allow: all}, Columns: schema.Columns{View: all, Edit: all}}}
 			}
 			for _, r := range rules {
-				for _, action := range []string{"view", "create", "edit", "move", "attach", "link", "discuss", "events"} {
+				for _, action := range []string{"view", "create", "edit", "move", "attach", "link", "discuss", "files", "events"} {
 					if permits(r.Allow, action) {
 						b.Actions[action] = true
 					}

@@ -106,3 +106,15 @@ func TestRelations(t *testing.T) {
 		t.Fatal(d, err)
 	}
 }
+
+func TestStorage(t *testing.T) {
+	d, err := config.Load("../examples/sales/files.yaml")
+	if err != nil || d.Storage == nil || d.Storage.S3.Bucket != "flow" {
+		t.Fatal(d.Storage, err)
+	}
+	for _, s := range []string{"{}", "{s3: {bucket: flow}}", "{s3: {bucket: flow, region: us, prefix: ../}}", "{s3: {bucket: flow, region: us, endpoint: 'https://u:p@example.com'}}", "{s3: {secret: x}}"} {
+		if _, err := config.Load(file(t, t.TempDir(), "flow.yaml", base+"storage: "+s)); err == nil {
+			t.Fatal(s)
+		}
+	}
+}

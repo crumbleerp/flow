@@ -237,3 +237,8 @@ includes link. The edit action alone cannot modify relationships.
 Optional [discussion grants](discussion.md#grants-and-events) use
 `roles.<role>.chat: [instance, service]` and the board action `discuss`.
 Omission grants no additional access. Board wildcards include discuss.
+
+The board action `files` grants card file operations together with `view`
+on the same active placement. It accepts the same row predicates as other
+board actions. Message attachments use discussion access independently.
+See [files.yaml](../examples/sales/files.yaml).

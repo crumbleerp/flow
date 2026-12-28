@@ -30,6 +30,7 @@ type loader struct {
 	def   schema.Definition
 }
 type document struct {
+	Storage   *schema.Storage
 	Relations map[string]schema.Relation
 	Version   int
 	Include   []string
@@ -123,6 +124,9 @@ func (l *loader) read(file string, root bool) error {
 			return fmt.Errorf("%s: duplicate %s (first at %s)", pos, path, prev)
 		}
 		l.paths[path] = pos
+	}
+	if cfg.Storage != nil {
+		l.def.Storage = cfg.Storage
 	}
 	maps.Copy(l.def.Relations, cfg.Relations)
 	maps.Copy(l.def.Roles, cfg.Roles)
