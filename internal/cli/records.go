@@ -33,6 +33,8 @@ func records() *cobra.Command {
 	read := command("list BOARD", "List active records in board order", func(ctx context.Context, a *flow.App, arg string) (any, error) {
 		return a.Records(arg).List(ctx, list)
 	})
+	read.Flags().StringArrayVar(&list.Where, "where", nil, "record predicate, repeat for AND")
+	read.Flags().StringArrayVar(&list.Order, "order", nil, "sort field, prefix with - for descending, repeatable")
 	read.Flags().StringVar(&list.Stage, "stage", "", "filter by stage")
 	read.Flags().IntVar(&list.Limit, "limit", 100, "maximum records (1-1000)")
 	shift := command("move ID", "Move or reorder a placement", func(ctx context.Context, a *flow.App, arg string) (any, error) {

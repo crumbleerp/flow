@@ -39,7 +39,7 @@ func TestRecords(t *testing.T) {
 		t.Fatal(rec)
 	}
 	var rows []flow.Record
-	run(&rows, "records", "list", "sales", "--stage", "processing")
+	run(&rows, "records", "list", "sales", "--stage", "processing", "--where", "record.amount >= 100 && !record.verified", "--order=-amount")
 	if len(rows) != 1 || rows[0].ID != rec.ID {
 		t.Fatal(rows)
 	}

@@ -95,7 +95,7 @@ Records.List(ctx, flow.List{}) returns active records in stage declaration
 order then numeric position order. Stage is an optional string filter.
 Limit is an integer, zero selects 100, valid explicit sizes are 1 through
 1000. Each result includes just the requested placement. Use Get to see all.
-This first bounded read does not implement the planned query builder.
+Use the query builder below to filter or change the view order.
 
 ## Editing shared fields
 
@@ -139,3 +139,22 @@ share the new record version. No automatic parent lock is created.
 
 Move review to checked. Both boards now see verified=true on the same ID.
 The sales placement keeps its stage and position.
+
+## Query builder
+
+~~~go
+base := app.Records("sales").Query().Stage("queue").Where("record.verified")
+high, err := base.Where("record.amount >= 5000").OrderBy("-amount").Limit(10).Get(ctx)
+~~~
+
+Each call returns a new query. The base query keeps its original filter and
+manual order. Get compiles against the current revision, then PostgreSQL
+filters and sorts before applying the limit. The equivalent List options are
+Where and Order, both optional string slices. Each Where adds a required
+[condition](expressions.md) with AND. Use parentheses and || within an
+expression for alternatives. Maximum 32 predicates. Empty predicates fail.
+
+Each OrderBy adds a scalar key, ascending by default. Prefix with a minus
+for descending. Nulls sort last. Ties use stage order, numeric position and
+placement ID. Unknown keys, arrays, objects, duplicates and more than 16
+sort keys fail. Sorting never changes the stored placement order.

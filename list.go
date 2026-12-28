@@ -9,6 +9,8 @@ import (
 )
 
 type List struct {
+	Where []string
+	Order []string
 	Stage string
 	Limit int
 }
@@ -35,11 +37,15 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 			ids = append(ids, st.ID)
 		}
 		table := pgx.Identifier{"data", b.Schema}.Sanitize()
+		tail, args, err := in.compile(s.def.Schemas[b.Schema], []any{r.board, in.Stage, ids, in.Limit})
+		if err != nil {
+			return err
+		}
 		rows, err := s.Query(ctx, `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema',p.id::text,p.stage,p.position::text
    FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN `+table+` d ON d.id=r.id
    WHERE p.board=$1 AND ($2='' OR p.stage=$2) AND p.completed IS NULL
    AND r.archived IS NULL AND r.deleted IS NULL
-   ORDER BY array_position($3::text[],p.stage),p.position,p.id LIMIT $4`, r.board, in.Stage, ids, in.Limit)
+   `+tail, args...)
 		if err != nil {
 			return err
 		}

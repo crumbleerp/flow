@@ -85,3 +85,15 @@ flow records attach "$id" --board review --stage incoming --version 1
 flow records move "$id" --board review --to checked --version 2
 flow records get "$id"
 ~~~
+
+## Filtering and sorting
+
+~~~sh
+flow records list sales --stage queue \
+  --where 'record.amount >= 5000 && record.verified' \
+  --order=-amount --order name --limit 20
+~~~
+
+Repeat --where to require all [expressions](expressions.md). Repeat --order
+to sort by additional keys. Use --order=-field for descending order. Both flags
+are optional. See [query limits](records.md#query-builder).

@@ -1,0 +1,72 @@
+package flow
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/crumbleerp/flow/expression"
+	"github.com/crumbleerp/flow/schema"
+	"github.com/jackc/pgx/v5"
+)
+
+// Query is an immutable board read. Each builder method returns a new query.
+type Query struct {
+	records Records
+	input   List
+}
+
+func (r Records) Query() Query { return Query{records: r} }
+func (q Query) Where(predicate string) Query {
+	q.input.Where = append(slices.Clone(q.input.Where), predicate)
+	return q
+}
+func (q Query) Stage(id string) Query { q.input.Stage = id; return q }
+func (q Query) OrderBy(key string) Query {
+	q.input.Order = append(slices.Clone(q.input.Order), key)
+	return q
+}
+func (q Query) Limit(size int) Query                      { q.input.Limit = size; return q }
+func (q Query) Get(ctx context.Context) ([]Record, error) { return q.records.List(ctx, q.input) }
+
+func (in List) compile(s schema.Schema, args []any) (string, []any, error) {
+	types := s.Types()
+	var sql strings.Builder
+	if len(in.Where) > 32 || len(in.Order) > 16 {
+		return "", nil, errors.New("maximum 32 filters and 16 sort keys")
+	}
+	for _, source := range in.Where {
+		p, err := expression.Compile(source, types)
+		if err != nil {
+			return "", nil, err
+		}
+		filter, bound, err := p.SQL("d", len(args))
+		if err != nil {
+			return "", nil, err
+		}
+		sql.WriteString(" AND ")
+		sql.WriteString(filter)
+		args = append(args, bound...)
+	}
+	sql.WriteString(" ORDER BY ")
+	seen := map[string]bool{}
+	for _, sort := range in.Order {
+		key, desc := strings.CutPrefix(sort, "-")
+		typ := types[key]
+		if typ == "" || typ == "object" || strings.HasPrefix(typ, "[]") || seen[key] {
+			return "", nil, errors.New("expected unique scalar sort fields")
+		}
+		seen[key] = true
+		sql.WriteString(pgx.Identifier{"d", key}.Sanitize())
+		if typ == "string" {
+			sql.WriteString(` COLLATE "C"`)
+		}
+		if desc {
+			sql.WriteString(" DESC")
+		}
+		sql.WriteString(" NULLS LAST, ")
+	}
+	sql.WriteString("array_position($3::text[],p.stage),p.position,p.id LIMIT $4")
+	return sql.String(), args, nil
+}
