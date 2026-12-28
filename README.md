@@ -58,10 +58,10 @@ The response contains Alex's record ID and current version. The demo manager can
 
 ### Move the lead with TypeScript
 
-Install the [SDK from the release](docs/clients.md) in your Node.js application. Save the example as `lead.mts` and run `node lead.mts` with Node.js 24 in the same shell.
+Install the [TypeScript SDK](https://www.npmjs.com/package/@crumbleerp/flow) in your Node.js application. Save the example as `lead.mts` and run `node lead.mts` with Node.js 24 in the same shell.
 
 ~~~sh
-npm install https://github.com/crumbleerp/flow/releases/download/v0.1.0/crumbleerp-flow-0.1.0.tgz
+npm install @crumbleerp/flow
 ~~~
 
 ~~~ts
@@ -81,7 +81,25 @@ if (lead) {
 }
 ~~~
 
-The SDK discovers the schema for the current session. If someone else edits the lead first, the write returns `CONFLICT`. Read the latest version before deciding whether to retry. The [Nuxt module](docs/clients.md#nuxt-4) adds generated types and a request-scoped server client.
+The SDK discovers the schema for the current session. If someone else edits the lead first, the write returns `CONFLICT`. Read the latest version before deciding whether to retry.
+
+### Use Flow in Nuxt 4
+
+The [Nuxt module](https://www.npmjs.com/package/@crumbleerp/flow-nuxt) includes the TypeScript client. In a server route, call `useFlow(event)` to use the incoming Bearer token.
+
+~~~sh
+npm install @crumbleerp/flow-nuxt
+~~~
+
+~~~ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@crumbleerp/flow-nuxt'],
+  flow: { endpoint: 'http://127.0.0.1:8080/graphql' },
+})
+~~~
+
+[Connect your session and generate types →](docs/clients.md#nuxt-4)
 
 ## Define the rules once
 

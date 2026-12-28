@@ -1,8 +1,13 @@
 # TypeScript client
 
-The ESM package in [sdk/typescript](../sdk/typescript) uses native Fetch and
-GraphQL introspection. From sdk run `pnpm install --frozen-lockfile` and
-`pnpm build`. The workspace links the two packages locally.
+Install the [TypeScript SDK](https://www.npmjs.com/package/@crumbleerp/flow) in your application. For Nuxt, skip to [Nuxt 4](#nuxt-4).
+
+~~~sh
+npm install @crumbleerp/flow
+~~~
+
+The ESM client uses native Fetch and GraphQL introspection. Pass your GraphQL
+endpoint and the current user's token to `createClient`.
 
 ~~~ts
 import { createClient } from '@crumbleerp/flow'
@@ -101,7 +106,14 @@ without the GraphQL token. See [storage](attachments.md) and [GraphQL](graphql.m
 
 ## Nuxt 4
 
-Register the workspace package in nuxt.config.ts.
+Install the [Nuxt module](https://www.npmjs.com/package/@crumbleerp/flow-nuxt). It pulls in the matching client version.
+
+~~~sh
+npm install @crumbleerp/flow-nuxt
+~~~
+
+Register the module in `nuxt.config.ts`. The example enables type generation,
+so set `FLOW_TYPE_TOKEN` before running Nuxt.
 
 ~~~ts
 export default defineNuxtConfig({
