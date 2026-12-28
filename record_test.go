@@ -74,3 +74,42 @@ func TestCreate(t *testing.T) {
 		}
 	}
 }
+
+func TestMoves(t *testing.T) {
+	app, c := setup(t)
+	sales := app.Records("sales")
+	ctx := t.Context()
+	rec, err := sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": "Alex"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := func(version int64, to string) (flow.Record, error) {
+		return sales.Move(ctx, rec.ID, flow.Move{Version: version, Stage: to})
+	}
+	if _, err = move(1, "accepted"); !errors.Is(err, flow.ErrTransition) {
+		t.Fatal(err)
+	}
+	working, err := move(1, "processing")
+	if err != nil || working.Version != 2 || working.Fields["status"] != "processing" || working.Placements[0].ID != rec.Placements[0].ID {
+		t.Fatal(working, err)
+	}
+	if _, err = move(2, "queue"); !errors.Is(err, flow.ErrTransition) {
+		t.Fatal(err)
+	}
+	results := make(chan error, 2)
+	for _, to := range []string{"accepted", "rejected"} {
+		go func() { _, err := move(2, to); results <- err }()
+	}
+	a, b := <-results, <-results
+	if !(a == nil && errors.Is(b, flow.ErrConflict) || b == nil && errors.Is(a, flow.ErrConflict)) {
+		t.Fatal(a, b)
+	}
+	final, err := app.Get(ctx, rec.ID)
+	if err != nil || final.Version != 3 || final.Fields["status"] != map[string]string{"accepted": "won", "rejected": "lost"}[final.Placements[0].Stage] {
+		t.Fatal(final, err)
+	}
+	var n int
+	if err = c.QueryRow(ctx, "SELECT count(*) FROM flow.history").Scan(&n); err != nil || n != 3 {
+		t.Fatal(n, err)
+	}
+}

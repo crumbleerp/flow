@@ -45,3 +45,21 @@ Get excludes archived and deleted records. Missing records return ErrMissing.
 The transaction creates both record rows, appends a placement and stores
 history with ordered record.created, placement.created and stage.entered events.
 A failed write rolls back the entire command. Event delivery is pending.
+
+## Moving a placement
+
+~~~go
+working, err := app.Records("sales").Move(ctx, lead.ID, flow.Move{
+    Version: lead.Version,
+    Stage: "processing",
+})
+~~~
+
+Supply a record ID, its current Version (required int64) and a destination
+Stage (board-local string). A stale version returns ErrConflict. The source
+must permit the destination in to and the destination must accept the source
+in from. A direct queue to accepted move returns ErrTransition. The same
+placement ID moves to the end of processing. Its entry assignment sets
+status to processing. Changes, the version increment and stage.exited,
+placement.moved and stage.entered events commit together. Concurrent
+decisions with one expected version cannot both succeed.
