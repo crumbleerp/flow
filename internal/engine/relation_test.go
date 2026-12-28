@@ -26,6 +26,14 @@ func TestRelations(t *testing.T) {
 	root := lead(t, a, "", 0)
 	child := lead(t, a, root, 0)
 	leaf := lead(t, a, child, 0)
+	q := a.Records("sales").Query().Linked(root, "children")
+	children, err := q.Where("record.amount >= 0").Limit(1).Get(ctx)
+	if err != nil || len(children) != 1 || children[0].ID != child {
+		t.Fatal(children, err)
+	}
+	if parents, err := q.Linked(leaf, "parent").Get(ctx); err != nil || len(parents) != 1 || parents[0].ID != child {
+		t.Fatal(parents, err)
+	}
 	if root == child {
 		t.Fatal("subtask shares record")
 	}

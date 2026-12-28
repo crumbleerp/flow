@@ -8,11 +8,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+type Linked struct {
+	Record ID
+	Kind   string
+}
+
 type List struct {
-	Where []string
-	Order []string
-	Stage string
-	Limit int
+	Linked *Linked
+	Where  []string
+	Order  []string
+	Stage  string
+	Limit  int
 }
 
 // List reads a board in YAML stage order and numeric placement order.
@@ -37,7 +43,22 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 			ids = append(ids, st.ID)
 		}
 		table := pgx.Identifier{"data", b.Schema}.Sanitize()
-		tail, args, err := in.compile(s.def.Schemas[b.Schema], s.access, r.board, []any{r.board, in.Stage, ids, in.Limit})
+		args := []any{r.board, in.Stage, ids, in.Limit}
+		linked := ""
+		if in.Linked != nil {
+			d, err := s.direction(in.Linked.Kind)
+			if err != nil {
+				return err
+			}
+			source, err := s.endpoint(ctx, in.Linked.Record, "view")
+			if err != nil {
+				return err
+			}
+			args = append(args, d.kind, source, !d.reverse, d.reverse || d.Symmetric)
+			linked = ` AND EXISTS(SELECT FROM flow.relations l WHERE l.kind=$5 AND l.deleted IS NULL
+   AND (($7 AND l.source=$6 AND l.target=r.id) OR ($8 AND l.target=$6 AND l.source=r.id))) `
+		}
+		tail, args, err := in.compile(s.def.Schemas[b.Schema], s.access, r.board, args)
 		if err != nil {
 			return err
 		}
@@ -45,7 +66,7 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
    FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN `+table+` d ON d.id=r.id
    WHERE p.board=$1 AND ($2='' OR p.stage=$2) AND p.completed IS NULL
    AND r.archived IS NULL AND r.deleted IS NULL
-   `+tail, args...)
+   `+linked+tail, args...)
 		if err != nil {
 			return err
 		}

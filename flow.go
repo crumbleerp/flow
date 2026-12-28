@@ -46,6 +46,7 @@ type (
 	Create = engine.Create
 	Attach = engine.Attach
 	List   = engine.List
+	Linked = engine.Linked
 	Move   = engine.Move
 	Edit   = engine.Edit
 )

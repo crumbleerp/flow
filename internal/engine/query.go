@@ -22,6 +22,12 @@ func (q Query) Where(predicate string) Query {
 	q.input.Where = append(slices.Clone(q.input.Where), predicate)
 	return q
 }
+
+// Linked follows one relation from record before filtering, sorting and limiting the board.
+func (q Query) Linked(record ID, kind string) Query {
+	q.input.Linked = &Linked{Record: record, Kind: kind}
+	return q
+}
 func (q Query) Stage(id string) Query { q.input.Stage = id; return q }
 func (q Query) OrderBy(key string) Query {
 	q.input.Order = append(slices.Clone(q.input.Order), key)

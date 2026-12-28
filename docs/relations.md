@@ -76,3 +76,19 @@ Archive hides and freezes incident links while retaining cardinality and cycle
 constraints. Restore makes them visible again subject to permissions. Terminal
 deletion retires all incident links atomically. Other records survive, including
 children of a deleted parent. No outbound action runs automatically.
+
+## Querying linked records
+
+~~~go
+children, err := app.Records("sales").Query().
+    Linked(parent.ID, "children").
+    Where("record.amount >= 10").
+    OrderBy("-amount").Limit(20).Get(ctx)
+~~~
+
+The equivalent List.Linked accepts a pointer to flow.Linked with a required
+Record UUID and Kind traversal name. Omit Linked for an unrestricted board
+query. The anchor may live on another board. The engine first verifies its
+visibility and selects direct neighbors in SQL before ordering and limiting.
+Results are projected for the requested board only. No transitive traversal
+or automatic inclusion of grandchildren occurs.
