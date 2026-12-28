@@ -57,7 +57,7 @@ func (s *instance) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd.Dir = "../.."
 	cmd.Env = []string{"FLOW_DATABASE_URL=" + s.dsn, "GORACE=atexit_sleep_ms=0"}
 	if os.Getenv("FLOW_TEST_S3") != "" {
-		cmd.Env = append(cmd.Env, "FLOW_S3_ACCESS_KEY=test", "FLOW_S3_SECRET_KEY=test")
+		cmd.Env = append(cmd.Env, "FLOW_S3_ACCESS_KEY="+os.Getenv("FLOW_S3_ACCESS_KEY"), "FLOW_S3_SECRET_KEY="+os.Getenv("FLOW_S3_SECRET_KEY"))
 	}
 	return cmd
 }
