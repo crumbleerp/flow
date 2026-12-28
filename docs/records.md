@@ -1,5 +1,8 @@
 # Embedded records
 
+Import `github.com/crumbleerp/flow` as `flow`. The root package exports
+the public types and errors. Implementation details live in internal/engine.
+
 **Implemented for trusted Go hosts.** The caller has database-level privileges.
 Do not expose this interface to untrusted users. Identity and key authorization
 are planned. The PostgreSQL role is the current audit actor.

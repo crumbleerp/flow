@@ -1,4 +1,4 @@
-package flow_test
+package engine_test
 
 import (
 	"context"
@@ -19,7 +19,7 @@ func setup(t *testing.T) (*flow.App, *pgx.Conn) {
 	ctx := t.Context()
 	c := testdb.New(t)()
 	t.Cleanup(func() { c.Close(context.Background()) })
-	d, err := config.Load("examples/sales/flow.yaml")
+	d, err := config.Load("../../examples/sales/flow.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestAttach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := config.Load("examples/sales/parallel.yaml")
+	d, err := config.Load("../../examples/sales/parallel.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

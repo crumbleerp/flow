@@ -18,9 +18,9 @@ targets for implementation. Keep this file accurate as packages land.
 
 ## Package boundaries
 
-- Root package `flow` exposes the embedded API. `cmd/flow` wires dependencies and
+- Keep only `flow.go` in the root for the embedded API. Put implementation and contract tests in `internal/engine`. `cmd/flow` wires dependencies and
   runs the server and CLI. Keep business decisions out of entry points.
-- Keep reusable config, schema, engine, query, expression, workflow, event and
+- Keep reusable config, schema, query, expression, workflow, event and
   identity packages public as needed. Keep postgres, migration, graphql, server
   and cli adapters internal. Use pgx, Cobra, net/http and log/slog.
   Keep names short and avoid catch-all utils, helpers and common packages.
