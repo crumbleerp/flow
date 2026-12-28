@@ -38,7 +38,10 @@ var relations string
 //go:embed comments.sql
 var comments string
 
-const Version = 8
+//go:embed files.sql
+var files string
+
+const Version = 9
 
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
@@ -81,7 +84,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations), strings.TrimSpace(comments))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations), strings.TrimSpace(comments), strings.TrimSpace(files))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -112,6 +115,17 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			}
 			if version < 8 {
 				plan = append(plan, strings.TrimSpace(comments))
+			}
+			if version < 9 {
+				plan = append(plan, strings.TrimSpace(files))
+			} else if d.Storage != nil {
+				var mismatch bool
+				if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM flow.files WHERE NOT purged AND storage<>$1::jsonb)", d.Storage.S3).Scan(&mismatch); err != nil {
+					return err
+				}
+				if mismatch {
+					return errors.New("storage.s3: migrate existing objects before changing the storage location")
+				}
 			}
 			if version >= 8 {
 				rows, err := tx.Query(ctx, "SELECT DISTINCT target FROM flow.comments WHERE scope='service'")

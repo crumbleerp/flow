@@ -106,3 +106,11 @@ Run `flow migrate apply -c flow.yaml` with the current configuration before
 starting Flow. This creates threaded comments, per-actor reactions, root
 and reply indexes and a comment history target. Existing record versions,
 relations and outbox cursors are preserved. No object storage is required.
+
+## Engine revision 9
+
+Run `flow migrate apply -c flow.yaml` even when S3 is disabled. Adds file
+reservations, message and card indexes, cleanup state and a history target.
+Removing storage disables access without losing metadata. Re-enabling requires
+the same S3 configuration while any unpurged object exists. Moving files to
+a different location requires an explicit data migration.

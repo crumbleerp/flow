@@ -1,6 +1,6 @@
 # Events
 
-Use [database revision 8](migrations.md#engine-revision-8). The trusted host
+Use [database revision 9](migrations.md#engine-revision-9). The trusted host
 and admin can read the full stream. Filters narrow the stream within the
 [session permissions](access.md). A restricted session must have both view
 and events on a currently visible active placement matching the event board.
