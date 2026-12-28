@@ -58,3 +58,7 @@ flow records move "$id" --board sales --version 2 --edge first
   A stale version fails. Read the current record before deciding whether to retry.
 
 See [records](records.md) for input rules and transaction boundaries.
+
+Use `flow records edit "$id" --version 2 --set amount=0` to patch one or
+more fields. Each --set uses the creation syntax. JSON null clears an optional
+field. See [editing](records.md#editing-shared-fields).

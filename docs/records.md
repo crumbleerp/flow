@@ -96,3 +96,18 @@ order then numeric position order. Stage is an optional string filter.
 Limit is an integer, zero selects 100, valid explicit sizes are 1 through
 1000. Each result includes just the requested placement. Use Get to see all.
 This first bounded read does not implement the planned query builder.
+
+## Editing shared fields
+
+Call app.Edit(ctx, id, flow.Edit{Version: record.Version, Fields: patch}).
+Version is required. Fields must be a nonempty map. An omitted key keeps
+its value. Pass nil to clear an optional field. A clear does not reapply
+creation defaults. Zero, false and empty text are explicit values. Managed,
+required clears and unknown fields fail without changing the version.
+An accepted patch increments the version and logs record.updated.
+
+CLI example with an optional email and a boolean flag
+
+~~~sh
+flow records edit "$id" --version 2 --set email=null --set verified=false
+~~~

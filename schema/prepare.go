@@ -13,16 +13,10 @@ func (s Schema) Prepare(input, effects map[string]any) (map[string]any, error) {
 			fields[k] = f.Default
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(input)) {
-		f, ok := s.Fields[k]
-		if !ok || f.Managed {
-			return nil, invalid("fields."+k, "unknown or managed field")
-		}
-		if !f.accepts(input[k]) {
-			return nil, invalid("fields."+k, "invalid "+f.Type)
-		}
-		fields[k] = input[k]
+	if err := s.Check(input, false); err != nil {
+		return nil, err
 	}
+	maps.Copy(fields, input)
 	for k, v := range effects {
 		if !s.Fields[k].accepts(v) {
 			return nil, invalid("fields."+k, "invalid entry effect")
@@ -35,4 +29,22 @@ func (s Schema) Prepare(input, effects map[string]any) (map[string]any, error) {
 		}
 	}
 	return fields, nil
+}
+
+// Check validates a direct write. Only patches may clear optional fields.
+func (s Schema) Check(input map[string]any, clear bool) error {
+	for _, k := range slices.Sorted(maps.Keys(input)) {
+		f, ok := s.Fields[k]
+		if !ok || f.Managed {
+			return invalid("fields."+k, "unknown or managed field")
+		}
+		if clear && input[k] == nil && !f.Required {
+			continue
+		}
+		if !f.accepts(input[k]) {
+			return invalid("fields."+k, "invalid "+f.Type)
+		}
+
+	}
+	return nil
 }

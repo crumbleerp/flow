@@ -197,3 +197,24 @@ func TestConcurrentOrder(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestEdit(t *testing.T) {
+	app, _ := setup(t)
+	ctx := t.Context()
+	r, err := app.Records("sales").Create(ctx, flow.Create{Fields: flow.Fields{"name": "Alex", "email": "alex@example.org", "verified": true, "amount": 55}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fields := range []flow.Fields{{"name": nil}, {"status": "lost"}, {"unknown": nil}, {"amount": "3"}} {
+		if _, err = app.Edit(ctx, r.ID, flow.Edit{Version: 1, Fields: fields}); err == nil {
+			t.Fatal(fields)
+		}
+	}
+	next, err := app.Edit(ctx, r.ID, flow.Edit{Version: 1, Fields: flow.Fields{"amount": 0, "verified": false, "email": nil}})
+	if err != nil || next.Fields["name"] != "Alex" || next.Fields["verified"] != false || next.Fields["amount"] != json.Number("0") || next.Version != 2 {
+		t.Fatal(next, err)
+	}
+	if _, ok := next.Fields["email"]; ok {
+		t.Fatal("email retained")
+	}
+}

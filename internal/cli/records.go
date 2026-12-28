@@ -50,7 +50,21 @@ func records() *cobra.Command {
 	shift.Flags().StringVar(&after, "after", "", "destination placement ID to follow")
 	shift.Flags().StringVar(&move.Position.Edge, "edge", "", "first or last")
 	shift.MarkFlagsMutuallyExclusive("before", "after", "edge")
-	group.AddCommand(create, get, read, shift)
+	var patch []string
+	var version int64
+	edit := command("edit ID", "Patch supplied fields", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		if version < 1 {
+			return nil, errors.New("provide a positive --version")
+		}
+		fields, err := parseFields(patch)
+		if err != nil {
+			return nil, err
+		}
+		return a.Edit(ctx, flow.ID(arg), flow.Edit{Version: version, Fields: fields})
+	})
+	edit.Flags().Int64Var(&version, "version", 0, "expected record version (required)")
+	edit.Flags().StringArrayVar(&patch, "set", nil, "field=value, null clears an optional field")
+	group.AddCommand(create, get, read, shift, edit)
 	return group
 }
 
