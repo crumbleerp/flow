@@ -2,7 +2,7 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
+
 	"maps"
 	"slices"
 	"strings"
@@ -133,8 +133,8 @@ func (s session) get(ctx context.Context, id ID) (Record, error) {
 	var data, placements []byte
 	table := pgx.Identifier{"data", rec.Schema}.Sanitize()
 	err = s.QueryRow(ctx, `SELECT to_jsonb(d)-'id'-'schema',
- (SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'board',board,'stage',stage,'position',position::text) ORDER BY board),'[]')
- FROM flow.placements WHERE record=d.id AND completed IS NULL) FROM `+table+" d WHERE d.id=$1", id).Scan(&data, &placements)
+ (SELECT coalesce(jsonb_agg(`+placementSQL+` ORDER BY p.board),'[]')
+ FROM flow.placements p WHERE record=d.id AND completed IS NULL) FROM `+table+" d WHERE d.id=$1", id).Scan(&data, &placements)
 	if err != nil {
 		return rec, err
 	}
@@ -142,7 +142,10 @@ func (s session) get(ctx context.Context, id ID) (Record, error) {
 		return rec, err
 	}
 	maps.DeleteFunc(rec.Fields, func(_ string, v any) bool { return v == nil })
-	return rec, json.Unmarshal(placements, &rec.Placements)
+	if err = s.reviews(placements, &rec); err != nil {
+		return rec, err
+	}
+	return rec, nil
 }
 
 func (s session) log(ctx context.Context, r Record, changes any, events ...string) error {

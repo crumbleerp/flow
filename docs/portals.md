@@ -58,3 +58,24 @@ prior finance check. An unchanged amount can reuse it. Legal always restarts.
 Events include portal.opened, portal.reused, placement.completed and
 portal.completed. History stores branch details with the parent operation.
 Automatic movement based on outcomes is a later feature.
+
+## Reading progress
+
+Get, List and mutation results include an optional review on each placement.
+It is absent away from portal stages. To inspect the example from the CLI,
+run `flow records get "$id"` after entering review.
+
+| Placement path | Type | Meaning |
+| --- | --- | --- |
+| review.id | UUIDv7 | Stable for this visit only. |
+| review.wait | all, any or none | Effective wait policy, including its default. |
+| review.waiting | Boolean | True when the group blocks moving out of the stage. |
+| review.completed | Boolean | True once the group's completion condition has fired. |
+| review.branches | Map | Keys are target board IDs. |
+| review.branches.<board>.placement | UUIDv7 | Child placement, including a previous run when reused. |
+| review.branches.<board>.outcome | Optional string | Absent while the branch is running. |
+| review.branches.<board>.reused | Boolean | True if a previous result satisfied this branch. |
+
+For any, completed can be true alongside pending branches. For none,
+waiting is always false. Read the legal placement to inspect its nested
+security branch. Inspect results before moving the parent off the stage.

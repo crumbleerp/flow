@@ -41,7 +41,7 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 		if err != nil {
 			return err
 		}
-		rows, err := s.Query(ctx, `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema',p.id::text,p.stage,p.position::text
+		rows, err := s.Query(ctx, `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema',jsonb_build_array(`+placementSQL+`)
    FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN `+table+` d ON d.id=r.id
    WHERE p.board=$1 AND ($2='' OR p.stage=$2) AND p.completed IS NULL
    AND r.archived IS NULL AND r.deleted IS NULL
@@ -52,16 +52,18 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 		defer rows.Close()
 		for rows.Next() {
 			rec := Record{Schema: b.Schema}
-			p := Placement{Board: r.board}
+			var placements []byte
 			var raw []byte
-			if err := rows.Scan(&rec.ID, &rec.Version, &raw, &p.ID, &p.Stage, &p.Position); err != nil {
+			if err := rows.Scan(&rec.ID, &rec.Version, &raw, &placements); err != nil {
 				return err
 			}
 			if err := decode(raw, &rec.Fields); err != nil {
 				return err
 			}
 			maps.DeleteFunc(rec.Fields, func(_ string, v any) bool { return v == nil })
-			rec.Placements = []Placement{p}
+			if err := s.reviews(placements, &rec); err != nil {
+				return err
+			}
 			records = append(records, rec)
 		}
 		return rows.Err()

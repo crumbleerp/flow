@@ -26,10 +26,11 @@ type Record struct {
 	Placements []Placement `json:"placements"`
 }
 type Placement struct {
-	ID       ID     `json:"id"`
-	Board    string `json:"board"`
-	Stage    string `json:"stage"`
-	Position string `json:"position"`
+	Review   *Review `json:"review,omitempty"`
+	ID       ID      `json:"id"`
+	Board    string  `json:"board"`
+	Stage    string  `json:"stage"`
+	Position string  `json:"position"`
 }
 
 type App struct{ pool *pgxpool.Pool }

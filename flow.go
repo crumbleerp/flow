@@ -14,6 +14,8 @@ func Open(ctx context.Context, url string) (*App, error) {
 }
 
 type (
+	Review  = engine.Review
+	Branch  = engine.Branch
 	App     = engine.App
 	Records = engine.Records
 	Query   = engine.Query

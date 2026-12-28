@@ -33,6 +33,14 @@ func TestNestedPortals(t *testing.T) {
 	if len(r.Placements) != 4 {
 		t.Fatal(r)
 	}
+	rows, err := app.Records("contracts").List(ctx, flow.List{})
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	review := rows[0].Placements[0].Review
+	if review == nil || !review.Waiting || review.Wait != "all" || len(review.Branches) != 2 {
+		t.Fatal(review)
+	}
 	blocked := func(board, to string) {
 		t.Helper()
 		if _, err := app.Records(board).Move(ctx, r.ID, flow.Move{Version: r.Version, Stage: to}); !errors.Is(err, flow.ErrWaiting) {
@@ -48,13 +56,17 @@ func TestNestedPortals(t *testing.T) {
 	if len(r.Placements) != 1 || r.Placements[0].Stage != "review" || r.Fields["reviews"] != json.Number("1") {
 		t.Fatal(r)
 	}
+	status := r.Placements[0].Review
+	if status == nil || status.ID != review.ID || !status.Completed || status.Waiting || status.Branches["legal"].Outcome != "refused" {
+		t.Fatal(status)
+	}
 	again := func() {
 		r = move(t, app, r, "contracts", "decision")
 		r = move(t, app, r, "contracts", "draft")
 		r = move(t, app, r, "contracts", "review")
 	}
 	again()
-	if len(r.Placements) != 3 {
+	if len(r.Placements) != 3 || !r.Placements[0].Review.Branches["finance"].Reused {
 		t.Fatalf("expected finance reuse: %v", r)
 	}
 	r = move(t, app, r, "security", "cleared")
@@ -62,7 +74,6 @@ func TestNestedPortals(t *testing.T) {
 	if r.Fields["reviews"] != json.Number("2") {
 		t.Fatal(r)
 	}
-	var err error
 	r, err = app.Edit(ctx, r.ID, flow.Edit{Version: r.Version, Fields: flow.Fields{"amount": 101}})
 	if err != nil {
 		t.Fatal(err)
