@@ -192,3 +192,19 @@ record queries. The relations list command returns canonical links. Optional
 --kind selects a direction, --after takes an exclusive link UUID and --limit
 defaults to 100 (1–1000). Unlink takes a link UUID. See [relations](relations.md)
 for permissions and lifecycle behavior.
+
+## Comments
+
+~~~sh
+root=$(flow comments post instance --text 'Can someone review?' | jq -r .id)
+flow comments post "replies:$root" --content '[{"type":"text","text":"I can."}]'
+flow comments list "replies:$root" --limit 25
+flow comments react "$root" --symbol '👍'
+flow comments resolve "$root"
+~~~
+
+For post and list specify instance, service:NAME, record:UUID, placement:UUID
+or replies:UUID. List accepts --after UUID and --limit 1–1000 (default 100).
+Post and edit require exactly one of --text and --content. Edit and delete
+take a message ID and --version. React and unreact take an ID and --symbol.
+Pin, unpin, resolve and reopen take a root ID. See [thread rules](discussion.md).
