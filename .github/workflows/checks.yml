@@ -122,6 +122,22 @@ jobs:
           cd dist/assets
           sha256sum *.tar.gz *.zip *.tgz flow.oci.tar > SHA256SUMS
           sha256sum --check SHA256SUMS
+      - name: Exercise the Compose quickstart
+        env:
+          FLOW_IMAGE: flow:check
+          COMPOSE_PROJECT_NAME: flow-quickstart
+        run: |
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export POSTGRES_PASSWORD
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --wait --wait-timeout 90
+          docker compose exec -T flow /flow records create sales --set name=Alex
+          token=$(docker compose exec -T flow /flow identities login demo --assign reader | jq -er .secret)
+          echo "::add-mask::$token"
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/graphql \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+            -d '{"query":"{ list_sales { stage fields { name status } } }"}' |
+            jq -e '.data.list_sales == [{"stage":"queue","fields":{"name":"Alex","status":"pending"}}]'
       - uses: actions/upload-artifact@v7
         with:
           name: flow-distribution
