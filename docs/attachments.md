@@ -150,3 +150,15 @@ file detaches it, as does deleting the message. A file event includes the
 comment ID and follows the same permissions as that message. With storage
 disabled, mixed posts fail as a unit. Existing comments retain their IDs
 and content references. Text-only posting continues to work.
+
+## Cleanup
+
+Schedule Cleanup(ctx, limit) from the trusted host. The default batch is
+100 rows, range 1–1000. The result counts processed reservations, including
+staging-only cleanup. Flow waits at least 24 hours after PUT expiry before
+deleting staging keys. It deletes the final object only for abandoned
+reservations, unclaimed message uploads older than 24 hours or files detached
+more than 24 hours ago. Archived and terminal records retain linked files.
+Each row is locked and rechecked before deletion. Repeat after an outage.
+There is no built-in schedule. Configure noncurrent version expiration
+separately for versioned buckets.

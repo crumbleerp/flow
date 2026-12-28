@@ -195,3 +195,49 @@ func TestNoStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCleanup(t *testing.T) {
+	a, c := storageApp(t)
+	ctx := t.Context()
+	id := lead(t, a, "", 10)
+	scope := flow.Scope{Type: "card", ID: string(id)}
+	kept := upload(t, a, scope)
+	removed := upload(t, a, scope)
+	if err := a.DeleteFile(ctx, removed.ID); err != nil {
+		t.Fatal(err)
+	}
+	draft := upload(t, a, flow.Scope{Type: "instance"})
+	if _, err := a.Archive(ctx, id, 1); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := a.Cleanup(ctx, 10); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+	if _, err := c.Exec(ctx, "UPDATE flow.files SET expires=now()-interval '2 days',ready=now()-interval '2 days',removed=CASE WHEN removed IS NOT NULL THEN now()-interval '2 days' END"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := a.Cleanup(ctx, 10); err != nil || n != 3 {
+		t.Fatal(n, err)
+	}
+	if n, err := a.Cleanup(ctx, 10); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+	if _, err := a.Confirm(ctx, draft.ID); err == nil {
+		t.Fatal("purged upload")
+	}
+	if _, err := a.Restore(ctx, id, 2); err != nil {
+		t.Fatal(err)
+	}
+	link, err := a.Download(ctx, kept.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Get(link.URL)
+	if err != nil {
+		t.Fatal("download failed")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal(resp.StatusCode)
+	}
+}
