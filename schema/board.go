@@ -13,7 +13,9 @@ type Board struct {
 	Stages []Stage
 }
 type Stage struct {
-	Guard   string `json:",omitempty"`
+	Portals *Portals `json:",omitempty"`
+	Outcome string   `json:",omitempty"`
+	Guard   string   `json:",omitempty"`
 	ID      string
 	Name    string
 	Initial bool

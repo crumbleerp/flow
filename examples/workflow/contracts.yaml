@@ -1,0 +1,62 @@
+schemas:
+  contract:
+    fields:
+      title: {type: string, required: true}
+      amount: {type: number, min: 0, required: true}
+      reviews: {type: number, default: 0, managed: true}
+
+boards:
+  contracts:
+    schema: contract
+    stages:
+      - id: draft
+        initial: true
+        entry: {create: true}
+        to: next
+      - id: review
+        to: [decision]
+        portals:
+          wait: all
+          open:
+            legal: {stage: incoming}
+            finance:
+              stage: check
+              repeat: reuse
+              watch: [record.amount]
+          when:
+            completed:
+              increment: {reviews: 1}
+              emit: [contract.reviewed]
+      - id: decision
+        to: [draft, approved, rejected]
+      - id: approved
+      - id: rejected
+  legal:
+    schema: contract
+    stages:
+      - id: incoming
+        entry: {portal: true}
+        to: [signed, refused]
+        portals:
+          open:
+            security: {stage: scan}
+      - id: signed
+        outcome: signed
+      - id: refused
+        outcome: refused
+  security:
+    schema: contract
+    stages:
+      - id: scan
+        entry: {portal: true}
+        to: next
+      - id: cleared
+        outcome: cleared
+  finance:
+    schema: contract
+    stages:
+      - id: check
+        entry: {portal: true}
+        to: next
+      - id: verified
+        outcome: verified

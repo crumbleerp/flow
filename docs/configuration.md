@@ -74,6 +74,7 @@ order. The future engine must check both ends of each move.
 | `…to` | List, free, next or previous, no exits if absent | Neighbors must exist. Free expands to all other stages. Reject self, unknown or repeated names. |
 | `…guard` | Optional boolean expression string, absent allows | Check record fields before entry effects. See [guards](expressions.md#stage-guards). |
 | `…when.enter`, `…when.exit` | Optional action blocks | See [actions](actions.md) for assignments and events. |
+| `…portals`, `…outcome` | Optional mapping and optional string | See [portals](portals.md) for target, repeat and completion rules. |
 
 Removing or renaming used definitions requires migration. See
 [storage decisions](foundation.md) for the safety policy.

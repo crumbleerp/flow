@@ -33,6 +33,7 @@ type (
 )
 
 var (
+	ErrWaiting    = engine.ErrWaiting
 	ErrGuard      = engine.ErrGuard
 	ErrMissing    = engine.ErrMissing
 	ErrConflict   = engine.ErrConflict

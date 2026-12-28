@@ -9,6 +9,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | [Records](records.md) | Embedded creation, applied defaults and active placements |
 | [Expressions](expressions.md) | Typed predicates, operator precedence and missing values |
 | [Actions](actions.md) | Stage entry, exit, assignments and domain events |
+| [Portals](portals.md) | Nested placement groups, waits, completion and result reuse |
 | [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
 | [Migrations](migrations.md) | PostgreSQL layout, locking, additive changes and integration tests |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |

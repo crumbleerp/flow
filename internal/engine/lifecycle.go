@@ -31,10 +31,8 @@ func (a *App) transition(ctx context.Context, id ID, version int64, event string
 		if err := s.QueryRow(ctx, "SELECT ARRAY(SELECT board FROM flow.placements WHERE record=$1 AND completed IS NULL ORDER BY board)", id).Scan(&boards); err != nil {
 			return err
 		}
-		for _, board := range boards {
-			if err := s.lockBoard(ctx, board); err != nil {
-				return err
-			}
+		if err := s.lockBoard(ctx, boards...); err != nil {
+			return err
 		}
 		var current int64
 		var archived bool

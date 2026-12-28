@@ -59,7 +59,7 @@ func (d Definition) Validate() error {
 			return err
 		}
 	}
-	return nil
+	return d.portals()
 }
 
 func (s Schema) validate(path string, all map[string]Schema) error {

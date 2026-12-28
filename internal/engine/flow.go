@@ -67,6 +67,7 @@ type session struct {
 	actor    string
 	now      time.Time
 	revision int64
+	run      *portalRun
 }
 
 func (a *App) run(ctx context.Context, fn func(session) error) error {
@@ -90,7 +91,7 @@ func (a *App) run(ctx context.Context, fn func(session) error) error {
 		if err := decode(raw, &d); err != nil {
 			return err
 		}
-		return fn(session{tx, d, actor, now, revision})
+		return fn(session{tx, d, actor, now, revision, &portalRun{}})
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

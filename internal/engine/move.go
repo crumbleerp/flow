@@ -72,6 +72,9 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
 				return ErrTransition
 			}
+			if err := s.leave(ctx, p, from.Portals); err != nil {
+				return err
+			}
 			if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
 				return err
 			}
@@ -100,11 +103,21 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if _, err = s.Exec(ctx, "UPDATE flow.placements SET stage=$2,position=$3::text::numeric WHERE id=$1", p.ID, target, rank); err != nil {
 			return err
 		}
+		if target != p.Stage {
+			if err = s.enter(ctx, id, r.board, stage(board, target)); err != nil {
+				return err
+			}
+		}
 		result, err = s.bump(ctx, id)
 		if err != nil {
 			return err
 		}
-		after, _ := placement(result, r.board)
+		after, active := placement(result, r.board)
+		if !active {
+			after = p
+			after.Stage = target
+			after.Position = rank
+		}
 		return s.log(ctx, result, change{id, p, after, values}, events...)
 	})
 	if err != nil {

@@ -48,6 +48,9 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err != nil {
 			return err
 		}
+		if err := s.lockBoard(ctx, r.board); err != nil {
+			return err
+		}
 		var id ID
 		if err := s.QueryRow(ctx, "INSERT INTO flow.records(schema) VALUES($1) RETURNING id::text", b.Schema).Scan(&id); err != nil {
 			return err
@@ -62,10 +65,10 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if _, err := s.Exec(ctx, "INSERT INTO "+table+" ("+names+") SELECT "+names+" FROM jsonb_populate_record(NULL::"+table+", $1)", fields); err != nil {
 			return err
 		}
-		if err := s.lockBoard(ctx, r.board); err != nil {
+		if err := s.place(ctx, id, r.board, stage.ID); err != nil {
 			return err
 		}
-		if err := s.place(ctx, id, r.board, stage.ID); err != nil {
+		if err := s.enter(ctx, id, r.board, stage); err != nil {
 			return err
 		}
 		result, err = s.get(ctx, id)
@@ -80,9 +83,32 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 	return result, nil
 }
 
-func (s session) lockBoard(ctx context.Context, board string) error {
-	_, err := s.Exec(ctx, "SELECT pg_advisory_xact_lock(2,hashtext($1))", board)
-	return err
+func (s session) lockBoard(ctx context.Context, boards ...string) error {
+	// Lock reachable boards in a global order before taking the record lock.
+	seen := map[string]bool{}
+	var visit func(string)
+	visit = func(key string) {
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		for _, st := range s.def.Boards[key].Stages {
+			if st.Portals != nil {
+				for child := range st.Portals.Open {
+					visit(child)
+				}
+			}
+		}
+	}
+	for _, board := range boards {
+		visit(board)
+	}
+	for _, key := range slices.Sorted(maps.Keys(seen)) {
+		if _, err := s.Exec(ctx, "SELECT pg_advisory_xact_lock(2,hashtext($1))", key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *App) Get(ctx context.Context, id ID) (Record, error) {
@@ -120,6 +146,10 @@ func (s session) get(ctx context.Context, id ID) (Record, error) {
 }
 
 func (s session) log(ctx context.Context, r Record, changes any, events ...string) error {
+	if len(s.run.events) > 0 {
+		changes = Fields{"change": changes, "portals": s.run.steps}
+		events = append(events, s.run.events...)
+	}
 	var op ID
 	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
 		return err
