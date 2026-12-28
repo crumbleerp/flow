@@ -51,15 +51,8 @@ roles:
   manager:
     extends: [reader]
     boards:
-      sales:
-        allow: [view, create, edit, move, events]
-        where: 'record.amount < 1000'
+      sales: [view, create, edit, move, events]
     records:
       lead:
-        view: [name, amount, status]
-        edit: [name, amount]
-services:
-  website:
-    roles: [reader, manager]
-    default: reader
-    ttl: 1h
+        view: [name, email, verified, amount, status]
+        edit: [name, email, verified, amount]

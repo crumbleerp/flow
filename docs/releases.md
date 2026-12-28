@@ -69,24 +69,37 @@ If npm fails after the release, rerun just the failed job. It skips an existing
 version only when the registry SHA-512 matches the exact archive. A mismatch
 stops the job. Investigate the discrepancy before cutting a new version.
 
-## Quickstart archive
+## Self-hosted server
 
-Each release ships `install.sh` pinned to its own version. The installer
-checks the SHA-256 of `flow-quickstart.tar.gz`, creates `./flow-demo`,
-runs the launcher and seeds one sales lead. It refuses to overwrite an
-existing directory. The latest stable installer is available at
-`https://github.com/crumbleerp/flow/releases/latest/download/install.sh`.
+`scripts/server.sh "$version"` packages the release binaries, Dockerfile,
+license, Compose configuration and initial board in `flow-server.tar.gz`.
+The second argument defaults to `dist/bin/linux` and the third to `dist/assets`.
+The packaged Compose file builds from `./image` instead of pulling from GHCR.
+Only the binary directory enters the build context. The release installer
+pins the version and SHA-256 of this archive.
 
-For an empty board, extract `flow-quickstart.tar.gz` into an empty
-directory and run `./start` inside flow. The script reads image/VERSION,
-generates a local database password with OpenSSL on first use, builds
-the container from the bundled Linux binaries and starts Docker Compose.
-Docker downloads PostgreSQL and the CA certificate layer. Only the image
-subdirectory enters the build context. Keep .env private and retain it
-with the database volume. The demo binds port 8080 on loopback.
+Run [the installer](../README.md#install-flow) once per host. It creates
+`/opt/flow` with mode 0700 and writes a random password to `.env` with
+mode 0600. Set `FLOW_DIR` to choose a different absolute path. An existing
+path stops installation before any changes. The Compose project name
+defaults to the directory name. Keep it stable to reuse the same volume.
 
-The workflow runs `scripts/quickstart.sh "$version"` after packaging the CLI.
-The optional second argument is the directory containing amd64 and arm64
-binary folders. The third is the output directory. CI runs the installer against local release assets
-outside the checkout and checks a scoped GraphQL request against its server.
-Each archive has a separate `flow-quickstart.tar.gz.sha256` checksum.
+On startup PostgreSQL must become healthy before the migration runs. Flow
+starts after the migration succeeds. The installer verifies the HTTP
+endpoint rejects an unauthenticated request with 401. Check failures with
+`docker compose logs db migrate flow` in the installation directory.
+CI checks the empty board, writes a record, recreates the containers
+and reads the record through authenticated GraphQL.
+
+Enable Docker startup on boot. Both long-running services have the
+`unless-stopped` restart policy. To stop and resume manually, run
+`docker compose down` and `docker compose up -d --wait` in the same
+directory. The `-v` option to down deletes the database volume.
+
+Before upgrading, back up PostgreSQL, the active YAML, and the credentials.
+Extract the new server archive separately, review Compose changes and
+replace the image directory and Compose file in the original installation.
+Preserve `.env`, `flow.yaml` and the project name. Run
+`docker compose build`, review `docker compose run --rm migrate migrate plan -c /flow.yaml`
+and run `docker compose up -d --wait` to apply the migration and start Flow.
+See [migration constraints](migrations.md) before changing a live schema.

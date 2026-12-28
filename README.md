@@ -5,50 +5,123 @@
 <h1 align="center">Flow</h1>
 <p align="center"><strong>Define a workflow in YAML. Get a GraphQL API backed by PostgreSQL.</strong></p>
 <p align="center">
-  <a href="#try-flow">Quickstart</a> ·
+  <a href="#install-flow">Install</a> ·
+  <a href="#docker-compose">Docker Compose</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="docs/graphql.md">GraphQL API</a> ·
   <a href="docs/clients.md">SDK</a> ·
   <a href="https://github.com/crumbleerp/flow/releases/latest">Downloads</a>
 </p>
 
-## Try Flow
+## Install Flow
 
-Run a sales pipeline locally with Docker Compose on macOS or Linux.
+Run this on a Linux server with Docker Engine, Compose v2 or later, Buildx, curl, tar and OpenSSL. The release supports amd64 and arm64.
 
 ~~~sh
-curl -fsSL https://github.com/crumbleerp/flow/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/crumbleerp/flow/releases/latest/download/install.sh | sudo sh
 ~~~
 
-The [installer](scripts/install.sh) starts Flow and PostgreSQL in `./flow-demo`, creates a lead named **Alex**, and prints the record as JSON. The API listens at `http://127.0.0.1:8080/graphql`. You’ll need Docker with Compose and Buildx, curl, tar and OpenSSL.
+The [installer](scripts/install.sh) installs and starts Flow and PostgreSQL 18 in `/opt/flow`. It generates a database password, applies [flow.yaml](flow.yaml) and checks that GraphQL requires authentication. You start with an empty sales board. No users or keys are created.
 
-```text
-                       ┌── accepted  →  won
-queue ── processing ───┤
-                       └── rejected  →  lost
-```
+**Endpoint** · `http://127.0.0.1:8080/graphql`. For remote clients, put an HTTPS reverse proxy in front of this address. PostgreSQL stays on the private Compose network.
 
-Alex starts in `queue` with status `pending`. Try moving the lead to `processing` using the SDK below. Flow updates the status automatically and prevents anyone from skipping straight to `accepted`.
+## Docker Compose
 
-**Stop** with `(cd flow-demo && docker compose down)`. **Resume** with `(cd flow-demo && ./start)`. Your records stay in the database volume.
+Prefer to manage the stack yourself? Run this block as root on a fresh host with the same prerequisites. The [server archive](https://github.com/crumbleerp/flow/releases/latest/download/flow-server.tar.gz) includes the Compose file, editable workflow and prebuilt binaries. No registry login or source checkout is required.
+
+~~~sh
+(
+  set -eu
+  mkdir -m 700 /opt/flow
+  cd /opt/flow
+  base=https://github.com/crumbleerp/flow/releases/latest/download
+  curl -fsSLO "$base/flow-server.tar.gz"
+  curl -fsSLO "$base/flow-server.tar.gz.sha256"
+  sha256sum -c flow-server.tar.gz.sha256
+  tar -xzf flow-server.tar.gz --strip-components=1
+  chmod 644 flow.yaml
+  password=$(openssl rand -hex 32)
+  (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
+  docker compose up -d --build --wait
+)
+~~~
+
+<details>
+<summary><strong>View compose.yaml</strong></summary>
+
+~~~yaml
+x-flow: &flow
+  build: ./image
+  read_only: true
+  environment:
+    FLOW_DATABASE_URL: postgres://flow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/flow?sslmode=disable
+    FLOW_S3_ACCESS_KEY:
+    FLOW_S3_SECRET_KEY:
+    FLOW_S3_SESSION_TOKEN:
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "flow", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *flow
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./flow.yaml:/flow.yaml:ro
+    command: ["migrate", "apply", "-c", "/flow.yaml"]
+
+  flow:
+    <<: *flow
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  data:
+~~~
+
+</details>
+
+### Manage the server
+
+Run these commands as root in `/opt/flow`. Both services restart with Docker unless explicitly stopped. Enable Docker on boot and back up the PostgreSQL volume, `.env` and `flow.yaml`. [Operations and upgrades →](docs/releases.md#self-hosted-server)
+
+~~~sh
+cd /opt/flow
+docker compose ps
+docker compose exec flow /flow migrate status
+~~~
 
 ### Connect your app
 
-Issue a session for the demo manager. Run the next commands in the same shell with jq installed. Keep this token on the server.
+On the server, issue a session for an application identity. Replace `sales-api` with your own identifier. The [manager role](flow.yaml) can read and change sales records. Keep the token on your backend. This example uses jq.
 
 ~~~sh
-cd flow-demo
-export FLOW_TOKEN=$(docker compose exec -T flow /flow identities login demo --assign manager | jq -er .secret)
+export FLOW_TOKEN=$(docker compose exec -T flow /flow identities login sales-api --assign manager | jq -er .secret)
 curl -fsS http://127.0.0.1:8080/graphql \
   -H "Authorization: Bearer $FLOW_TOKEN" -H 'Content-Type: application/json' \
   -d '{"query":"{ list_sales(stage: queue) { id version fields { name status } } }"}'
 ~~~
 
-The response contains Alex's record ID and current version. The demo manager can edit leads below 1,000. At 1,000 or above, the inherited reader role still reveals the name and status. [How access works →](docs/access.md)
+A new instance returns `{"data":{"list_sales":[]}}`. [Configure roles and session lifetimes →](docs/access.md)
 
-### Move the lead with TypeScript
+### Move a lead with TypeScript
 
-Install the [TypeScript SDK](https://www.npmjs.com/package/@crumbleerp/flow) in your Node.js application. Save the example as `lead.mts` and run `node lead.mts` with Node.js 24 in the same shell.
+Install the [TypeScript SDK](https://www.npmjs.com/package/@crumbleerp/flow) in your application. Set `FLOW_TOKEN` and `FLOW_ENDPOINT` in the server environment. Pass the ID of the lead you want to process as `leadId`.
 
 ~~~sh
 npm install @crumbleerp/flow
@@ -58,16 +131,12 @@ npm install @crumbleerp/flow
 import { createClient } from '@crumbleerp/flow'
 
 const flow = createClient({
-  endpoint: 'http://127.0.0.1:8080/graphql',
+  endpoint: process.env.FLOW_ENDPOINT!,
   token: process.env.FLOW_TOKEN!,
 })
 
-const [lead] = await flow.records('sales').stage('queue').limit(1).get()
-if (lead) {
-  const updated = await flow.record(lead.id, lead.version)
-    .pipeline('sales').move('processing')
-
-  console.log(updated.stage, updated.fields.status) // processing processing
+export function processLead(leadId: string, version: number) {
+  return flow.record(leadId, version).pipeline('sales').move('processing')
 }
 ~~~
 
@@ -119,9 +188,9 @@ Every client follows the same rules. A move commits its field changes, history a
 One instance serves one tenant. Run the [standalone server](docs/cli.md) alongside your application or [embed Flow in Go](docs/records.md). Both use a dedicated PostgreSQL 18 database.
 
 <details>
-<summary><strong>Manage the local Compose stack</strong></summary>
+<summary><strong>Change the workflow</strong></summary>
 
-Edit `flow.yaml` in `flow-demo`. Preview changes before applying them.
+Edit `flow.yaml` in `/opt/flow`. Preview changes before applying them.
 
 ~~~sh
 docker compose run --rm migrate migrate plan -c /flow.yaml
@@ -129,14 +198,14 @@ docker compose run --rm migrate migrate apply -c /flow.yaml
 docker compose exec flow /flow migrate status
 ~~~
 
-The server reads the committed definition. Refresh SDK introspection after schema changes. Use `docker compose down` to stop the stack and `./start` to resume. Keep the database volume and its matching `.env` file.
+The server reads the committed definition. Refresh SDK introspection after schema changes. Use `docker compose down` to stop the stack and `docker compose up -d --wait` to resume. Keep the database volume and its matching `.env` file.
 
 </details>
 
 <details>
 <summary><strong>Use Docker with your own PostgreSQL database</strong></summary>
 
-From `flow-demo`, export `FLOW_DATABASE_URL` with a database address reachable from the container. Use a free host port. The quickstart binaries let you build the image locally.
+From `/opt/flow`, export `FLOW_DATABASE_URL` with a database address reachable from the container. Use a free host port. The bundled binaries let you build the image locally.
 
 ~~~sh
 docker buildx build --load -t flow:local image
@@ -156,8 +225,7 @@ If you have [registry access](https://github.com/orgs/crumbleerp/packages/contai
 | Variable | Purpose |
 | --- | --- |
 | `FLOW_DATABASE_URL` | Required PostgreSQL connection URI. Compose constructs it automatically. |
-| `POSTGRES_PASSWORD` | Local database password generated by the launcher. |
-| `FLOW_IMAGE` | Image reference used by Compose. The launcher selects the local release build. |
+| `POSTGRES_PASSWORD` | Database password generated during installation. |
 | `FLOW_S3_ACCESS_KEY`, `FLOW_S3_SECRET_KEY` | Set both to enable authenticated object storage. |
 | `FLOW_S3_SESSION_TOKEN` | Include when using temporary storage credentials. |
 | `FLOW_API_KEY` | Restricts CLI calls to a session. Leave unset for startup and migrations. |
@@ -173,7 +241,7 @@ storage:
     prefix: flow/
 ~~~
 
-Export the S3 credentials before running `./start`. For standalone Docker, pass the variables using `-e` on the server command. Grant the [files permission](examples/sales/files.yaml) to roles that need card attachments. Keep credentials out of YAML. [Storage configuration →](docs/attachments.md)
+Export the S3 credentials in `.env` before running `docker compose up -d --wait`. For standalone Docker, pass the variables using `-e` on the server command. Grant the [files permission](examples/sales/files.yaml) to roles that need card attachments. Keep credentials out of YAML. [Storage configuration →](docs/attachments.md)
 
 </details>
 

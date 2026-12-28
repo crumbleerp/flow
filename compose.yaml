@@ -1,5 +1,6 @@
 x-flow: &flow
   image: ${FLOW_IMAGE:-ghcr.io/crumbleerp/flow:v0.1.0}
+  read_only: true
   environment:
     FLOW_DATABASE_URL: postgres://flow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/flow?sslmode=disable
     FLOW_S3_ACCESS_KEY:
@@ -9,6 +10,7 @@ x-flow: &flow
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: flow
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -30,6 +32,7 @@ services:
 
   flow:
     <<: *flow
+    restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}
     ports:
