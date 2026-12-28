@@ -36,6 +36,8 @@ func (q Query) OrderBy(key string) Query {
 func (q Query) Limit(size int) Query                      { q.input.Limit = size; return q }
 func (q Query) Get(ctx context.Context) ([]Record, error) { return q.records.List(ctx, q.input) }
 
+func (in List) byStage() bool { return in.Stage == "" && len(in.Order) == 0 }
+
 func (in List) compile(s schema.Schema, access policy, board string, args []any) (string, []any, error) {
 	types := s.Types()
 	var sql strings.Builder
@@ -65,6 +67,10 @@ func (in List) compile(s schema.Schema, access policy, board string, args []any)
 		return "", nil, err
 	}
 	sql.WriteString(restriction)
+	if in.byStage() {
+		sql.WriteString(" AND p.stage=stages.key ORDER BY p.position LIMIT $3")
+		return sql.String(), args, nil
+	}
 	sql.WriteString(" ORDER BY ")
 	seen := map[string]bool{}
 	for _, sort := range in.Order {

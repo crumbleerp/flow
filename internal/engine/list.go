@@ -67,11 +67,22 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 		if err != nil {
 			return err
 		}
-		rows, err := s.Query(ctx, `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema',jsonb_build_array(`+placementSQL+`)
-   FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN `+table+` d ON d.id=r.id
+		const projection = `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema' AS fields,jsonb_build_array(` + placementSQL + `) AS placements`
+		source := `
+   FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN ` + table + ` d ON d.id=r.id
    WHERE p.board=$1 AND p.completed IS NULL
    AND r.archived IS NULL AND r.deleted IS NULL
-   `+stageFilter+linked+tail, args...)
+   ` + stageFilter + linked + tail
+		query := projection + source
+		if in.byStage() {
+			// Bound each stage scan using active_position. The limit must follow all
+			// visibility and filter predicates, including those on linked records.
+			query = `SELECT page.id,page.version,page.fields,page.placements
+ FROM unnest($2::text[]) WITH ORDINALITY AS stages(key,idx)
+ CROSS JOIN LATERAL (` + projection + ",p.position" + source + `) AS page
+ ORDER BY stages.idx,page.position LIMIT $3`
+		}
+		rows, err := s.Query(ctx, query, args...)
 		if err != nil {
 			return err
 		}

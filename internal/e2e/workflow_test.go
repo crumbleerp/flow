@@ -219,3 +219,32 @@ func TestDiscussion(t *testing.T) {
 		t.Fatal(raw)
 	}
 }
+
+func TestStagePage(t *testing.T) {
+	s := start(t, sales)
+	manager := s.login(t, "manager")
+	for i, amount := range []int{5, 7, 1000, 10, 15} {
+		c := s.create(t, object{"name": fmt.Sprint(i), "amount": amount})
+		if i < 2 {
+			s.query(t, s.admin, `mutation($id:ID!){move_sales(id:$id,version:1,stage:processing){id}}`, c)
+		}
+	}
+	for _, tc := range []struct {
+		args string
+		want []string
+	}{
+		{"limit:2", []string{"2", "3"}},
+		{"limit:4", []string{"2", "3", "4", "0"}},
+		{"limit:3,where:{amount:{gt:0}}", []string{"3", "4", "0"}},
+		{"limit:3,orderBy:[amount_asc]", []string{"0", "1", "3"}},
+	} {
+		rows := s.query(t, manager.Secret, `{list_sales(`+tc.args+`){fields{name}}}`, nil)["list_sales"].([]any)
+		var got []string
+		for _, r := range rows {
+			got = append(got, r.(object)["fields"].(object)["name"].(string))
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Fatal(tc.args, got)
+		}
+	}
+}
