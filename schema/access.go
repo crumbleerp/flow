@@ -9,6 +9,7 @@ import (
 )
 
 type Role struct {
+	Chat    []string
 	Extends []string
 	Boards  map[string]Grant
 	Records map[string]Columns
@@ -43,6 +44,11 @@ func (d Definition) access() error {
 		}
 		seen[id] = false
 		role := d.Roles[id]
+		for i, v := range role.Chat {
+			if (v != "instance" && v != "service") || slices.Contains(role.Chat[:i], v) {
+				return invalid(path+".chat", "expected distinct instance or service scopes")
+			}
+		}
 		for i, k := range role.Extends {
 			if _, ok := d.Roles[k]; !ok || slices.Contains(role.Extends[:i], k) {
 				return invalid(path+".extends", "unknown or duplicate role")
@@ -62,7 +68,7 @@ func (d Definition) access() error {
 				return invalid(p+".allow", "missing actions")
 			}
 			for i, v := range g.Allow {
-				if !slices.Contains([]string{"view", "edit", "create", "move", "attach", "link", "events", "*"}, v) || slices.Contains(g.Allow[:i], v) || v == "*" && len(g.Allow) > 1 {
+				if !slices.Contains([]string{"view", "edit", "create", "move", "attach", "link", "discuss", "events", "*"}, v) || slices.Contains(g.Allow[:i], v) || v == "*" && len(g.Allow) > 1 {
 					return invalid(p+".allow", "invalid or repeated action")
 				}
 			}

@@ -153,3 +153,9 @@ Record is the canonical source, Version is zero. Filtering by record matches
 either endpoint. The payload contains id, kind, source and target. Restricted
 sessions must currently have view and events together on each endpoint.
 Archived and deleted endpoints hide these events from restricted sessions.
+
+## Discussion events
+
+See [thread events](discussion.md#grants-and-events). Comment and thread
+changes have their own history target and an optional comment UUID in the
+envelope. Record filters include placement and record discussions.

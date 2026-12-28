@@ -233,3 +233,7 @@ name of a lead worth 1000 through reader but cannot see its amount or edit it.
 The link action authorizes [relation changes](relations.md#access-and-lifecycle)
 on a visible record. Check it independently at both endpoints. A board wildcard
 includes link. The edit action alone cannot modify relationships.
+
+Optional [discussion grants](discussion.md#grants-and-events) use
+`roles.<role>.chat: [instance, service]` and the board action `discuss`.
+Omission grants no additional access. Board wildcards include discuss.

@@ -9,7 +9,7 @@ import (
 )
 
 func (s session) streamAccess(f event.Filter) error {
-	if s.access == nil {
+	if s.access == nil || f.Board == "" && len(s.chat) > 0 {
 		return nil
 	}
 	for board, rules := range s.access {
@@ -33,6 +33,15 @@ func (s session) streamAccess(f event.Filter) error {
 func (s session) visibleEvent(ctx context.Context, e *event.Event) (bool, error) {
 	if s.access == nil {
 		return true, nil
+	}
+	if e.Comment != "" {
+		kind, _ := e.Payload["scope"].(string)
+		id, _ := e.Payload["target"].(string)
+		_, _, err := s.discussion(ctx, Scope{kind, id}, true)
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrDenied) || errors.Is(err, ErrMissing) {
+			return false, nil
+		}
+		return err == nil, err
 	}
 	if e.Record == "" {
 		return false, nil

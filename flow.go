@@ -17,6 +17,12 @@ func Open(ctx context.Context, url string) (*App, error) {
 }
 
 type (
+	Scope        = engine.Scope
+	Comment      = engine.Comment
+	Part         = engine.Part
+	Post         = engine.Post
+	Comments     = engine.Comments
+	Reaction     = engine.Reaction
 	Issuer       = engine.Issuer
 	Key          = engine.Key
 	Login        = engine.Login
@@ -52,6 +58,8 @@ type (
 )
 
 var (
+	ErrComment        = engine.ErrComment
+	ErrResolved       = engine.ErrResolved
 	ErrRelation       = engine.ErrRelation
 	ErrCardinality    = engine.ErrCardinality
 	ErrCycle          = engine.ErrCycle

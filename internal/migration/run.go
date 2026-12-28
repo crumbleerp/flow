@@ -113,6 +113,21 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if version < 8 {
 				plan = append(plan, strings.TrimSpace(comments))
 			}
+			if version >= 8 {
+				rows, err := tx.Query(ctx, "SELECT DISTINCT target FROM flow.comments WHERE scope='service'")
+				if err != nil {
+					return err
+				}
+				services, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				if err != nil {
+					return err
+				}
+				for _, id := range services {
+					if _, ok := d.Services[id]; !ok {
+						return fmt.Errorf("services.%s: still referenced by discussions", id)
+					}
+				}
+			}
 			var saved []byte
 			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {
 				return err

@@ -12,6 +12,7 @@ import (
 type Catalog struct {
 	Relations []string
 	Revision  int64
+	Discuss   bool
 	Admin     bool
 	Events    bool
 	Boards    map[string]Board
@@ -29,6 +30,8 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 	var out Catalog
 	err := a.run(ctx, func(s session) error {
 		out = Catalog{Revision: s.revision, Admin: s.access == nil, Events: s.access == nil, Boards: map[string]Board{}}
+		out.Discuss = out.Admin || len(s.chat) > 0
+		out.Events = out.Events || len(s.chat) > 0
 		for id, spec := range s.def.Boards {
 			b := Board{Schema: spec.Schema, Actions: map[string]bool{}, View: map[string]schema.Field{}, Create: map[string]schema.Field{}, Edit: map[string]schema.Field{}}
 			for _, stage := range spec.Stages {
@@ -41,7 +44,7 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 				rules = []rule{{Grant: schema.Grant{Allow: all}, Columns: schema.Columns{View: all, Edit: all}}}
 			}
 			for _, r := range rules {
-				for _, action := range []string{"view", "create", "edit", "move", "attach", "link", "events"} {
+				for _, action := range []string{"view", "create", "edit", "move", "attach", "link", "discuss", "events"} {
 					if permits(r.Allow, action) {
 						b.Actions[action] = true
 					}
@@ -63,6 +66,7 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 			}
 			if b.Actions["view"] {
 				out.Boards[id] = b
+				out.Discuss = out.Discuss || b.Actions["discuss"]
 				out.Events = out.Events || b.Actions["events"]
 			}
 		}

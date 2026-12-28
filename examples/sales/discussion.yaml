@@ -1,0 +1,9 @@
+include: [relations.yaml]
+roles:
+  reviewer:
+    extends: [manager]
+    chat: [instance, service]
+    boards:
+      sales:
+        allow: [discuss]
+        where: 'record.amount < 1000'

@@ -46,6 +46,8 @@ func (s *session) authorize(ctx context.Context, digest []byte) error {
 		}
 	}
 	s.access = policy{}
+	s.service = service
+	s.chat = map[string]bool{}
 	seen := map[string]bool{}
 	var add func(string) error
 	add = func(id string) error {
@@ -56,6 +58,11 @@ func (s *session) authorize(ctx context.Context, digest []byte) error {
 		role, ok := s.def.Roles[id]
 		if !ok {
 			return ErrDenied
+		}
+		for _, scope := range role.Chat {
+			if scope == "instance" || service != "" {
+				s.chat[scope] = true
+			}
 		}
 		for _, parent := range role.Extends {
 			if err := add(parent); err != nil {

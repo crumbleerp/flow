@@ -75,6 +75,8 @@ type session struct {
 	revision int64
 	run      *portalRun
 	access   policy
+	chat     map[string]bool
+	service  string
 }
 
 func (a *App) manage(ctx context.Context, fn func(session) error) error {
@@ -112,7 +114,7 @@ func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 		if err := decode(raw, &d); err != nil {
 			return err
 		}
-		return fn(session{tx, d, actor, now, revision, &portalRun{}, nil})
+		return fn(session{tx, d, actor, now, revision, &portalRun{}, nil, nil, ""})
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
