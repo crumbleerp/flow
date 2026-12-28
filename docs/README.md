@@ -6,6 +6,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | Start here | What you can learn |
 | --- | --- |
 | [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
+| [Migrations](migrations.md) | PostgreSQL layout, locking, additive changes and integration tests |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |
 | [Brand](brand.md) | Approved Flow logo and symbol assets |
 | [Design](design.md) | How one record participates in independent processes and how a command commits |

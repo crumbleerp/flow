@@ -1,0 +1,46 @@
+# PostgreSQL migrations
+
+**Implemented.** Use a dedicated PostgreSQL 18 database with permission to
+create schemas. Flow uses native UUIDv7. Keep the flow and data namespaces
+under Flow's exclusive control. The planner compares against the recorded
+definition. It does not reconcile manual DDL or inspect external drift.
+
+Planning runs in a read-only snapshot. Apply takes a transaction advisory lock
+before reading the revision, replans and commits all DDL and the revision
+together. Concurrent applications serialize. Reapplying an unchanged
+definition writes nothing. A failed unique index rolls back earlier DDL too.
+A plan may succeed where actual data violates a new constraint during apply.
+
+## Layout
+
+- `flow.migrations` tracks engine DDL versions separately from ordered
+  `flow.revisions` with the compiled definition and timestamp. Configuration
+  literals are retained. Never put secrets in defaults or effects.
+- `flow.records` stores a UUIDv7 primary key, schema discriminator, write
+  version starting at 1, creation and update timestamps and nullable archive
+  and deletion timestamps. Record operations are planned.
+- `data.<schema>` uses the shared ID and a generated discriminator. A composite
+  foreign key prevents attaching the wrong schema. References point at
+  typed rows. Reference constraints are added after all tables exist.
+- String, email and enum use text. Number uses numeric, boolean uses boolean,
+  date uses date, datetime uses timestamptz, object uses jsonb,
+  and reference uses uuid. Arrays use the matching native array type. Required,
+  enum membership, minimum, object shape and index uniqueness use database
+  constraints. Email syntax and managed writes belong to the application.
+  Default literals are stored in the revision for future creation, without
+  SQL defaults or backfills. Boards are stored as metadata only.
+
+## Allowed changes
+
+Start with an empty database. Add schemas, new boards, optional fields and
+append indexes. Existing rows retain null for a new optional field. Removal,
+renaming, changes to existing boards, fields or indexes, and adding required
+fields to existing schemas stop the migration. Restore the previous definition
+to unblock validation of an additive plan. Explicit data transformations and
+backfills are planned. Never erase the revision history to bypass a refusal.
+
+## Integration tests
+
+Set `FLOW_TEST_DATABASE_URL` to a test server with CREATEDB permission and
+run `go test -count=1 ./internal/migration`. Each run creates and drops a
+uniquely named database. Without this variable the integration test skips.
