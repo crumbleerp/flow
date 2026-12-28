@@ -65,7 +65,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if target == "" {
 			target = p.Stage
 		}
-		step, events, err := s.shift(ctx, current, p, target, input.Position)
+		step, err := s.shift(ctx, current, p, target, input.Position)
 		if err != nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if err != nil {
 			return err
 		}
-		return s.log(ctx, result, step, events...)
+		return s.log(ctx, result, step)
 	})
 	if err != nil {
 		return Record{}, err
@@ -135,52 +135,55 @@ func (s session) guard(key string, target schema.Stage, fields Fields, creating 
 	return nil
 }
 
-func (s session) shift(ctx context.Context, current Record, p Placement, target string, pos Position) (*change, []string, error) {
+func (s session) shift(ctx context.Context, current Record, p Placement, target string, pos Position) (*change, error) {
 	id := current.ID
 	board := s.def.Boards[p.Board]
 	var err error
 	var values Fields
-	events := []string{"placement.reordered"}
+
 	if target != p.Stage {
 		from, to := stage(board, p.Stage), stage(board, target)
 		if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
-			return nil, nil, ErrTransition
+			return nil, ErrTransition
 		}
 		if err := s.leave(ctx, p, from.Portals); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		values, err = s.effects(ctx, current, p.Stage, false, from.When.Exit, &to.When.Enter)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		events = []string{"stage.exited"}
-		if from.When.Exit != nil {
-			events = append(events, from.When.Exit.Emit...)
-		}
-		events = append(events, "placement.moved", "stage.entered")
-		events = append(events, to.When.Enter.Emit...)
 	}
 	rank, unchanged, err := s.rank(ctx, p, target, pos)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if unchanged {
-		return nil, nil, nil
+		return nil, nil
 	}
 	if err = s.write(ctx, current, values); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if _, err = s.Exec(ctx, "UPDATE flow.placements SET stage=$2,position=$3::text::numeric WHERE id=$1", p.ID, target, rank); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	after := p
 	after.Stage, after.Position = target, rank
 	if target != p.Stage {
 		after.Review = nil
+		from, to := stage(board, p.Stage), stage(board, target)
+		s.emit(p, "", "stage.exited")
+		if from.When.Exit != nil {
+			s.emit(p, "", from.When.Exit.Emit...)
+		}
+		s.emit(after, "", "placement.moved", "stage.entered")
+		s.emit(after, "", to.When.Enter.Emit...)
+	} else {
+		s.emit(p, "", "placement.reordered")
 	}
-	return &change{id, p, after, values}, events, nil
+	return &change{id, p, after, values}, nil
 }

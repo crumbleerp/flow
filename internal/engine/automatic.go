@@ -29,11 +29,11 @@ func (s session) arrive(ctx context.Context, id ID, board string, st schema.Stag
 		if !ok || p.Stage != m.from {
 			return ErrState
 		}
-		step, events, err := s.shift(ctx, rec, p, m.to, Position{})
+		step, err := s.shift(ctx, rec, p, m.to, Position{})
 		if err != nil {
 			return err
 		}
-		s.run.events = append(s.run.events, events...)
+
 		s.run.steps = append(s.run.steps, Fields{"move": step})
 		if err = s.enter(ctx, id, m.board, stage(s.def.Boards[m.board], m.to)); err != nil {
 			return err

@@ -65,9 +65,12 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if _, err := s.Exec(ctx, "INSERT INTO "+table+" ("+names+") SELECT "+names+" FROM jsonb_populate_record(NULL::"+table+", $1)", fields); err != nil {
 			return err
 		}
-		if err := s.place(ctx, id, r.board, stage.ID); err != nil {
+		initial, err := s.place(ctx, id, r.board, stage.ID)
+		if err != nil {
 			return err
 		}
+		s.emit(initial, "", "record.created", "placement.created", "stage.entered")
+		s.emit(initial, "", stage.When.Enter.Emit...)
 		if err := s.arrive(ctx, id, r.board, stage); err != nil {
 			return err
 		}
@@ -75,7 +78,7 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err != nil {
 			return err
 		}
-		return s.log(ctx, result, result, append([]string{"record.created", "placement.created", "stage.entered"}, stage.When.Enter.Emit...)...)
+		return s.log(ctx, result, result)
 	})
 	if err != nil {
 		return Record{}, err
@@ -162,9 +165,9 @@ func (s session) get(ctx context.Context, id ID) (Record, error) {
 }
 
 func (s session) log(ctx context.Context, r Record, changes any, events ...string) error {
-	if len(s.run.events) > 0 {
+	s.emit(Placement{}, "", events...)
+	if len(s.run.steps) > 0 {
 		changes = Fields{"change": changes, "portals": s.run.steps}
-		events = append(events, s.run.events...)
 	}
 	var op ID
 	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
@@ -173,9 +176,12 @@ func (s session) log(ctx context.Context, r Record, changes any, events ...strin
 	// Serialize only the final allocation and insert. A sequence alone allows
 	// a later cursor to commit first, causing consumers to skip earlier events.
 	_, err := s.Exec(ctx, `WITH batch AS (
- UPDATE flow.stream SET cursor=cursor+cardinality($3::text[]) RETURNING cursor-cardinality($3::text[]) AS base
+ UPDATE flow.stream SET cursor=cursor+jsonb_array_length($3::jsonb)
+ RETURNING cursor-jsonb_array_length($3::jsonb) AS base
  )
- INSERT INTO flow.outbox(operation,ordinal,event,payload,cursor)
- SELECT $1,n,event,$2,batch.base+n FROM batch,unnest($3::text[]) WITH ORDINALITY AS e(event,n)`, op, changes, events)
+ INSERT INTO flow.outbox(operation,ordinal,event,payload,cursor,board,stage,placement,visit)
+ SELECT $1,n,item->>'name',$2,batch.base+n,item->>'board',item->>'stage',
+ (item->>'placement')::uuid,(item->>'visit')::uuid
+ FROM batch,jsonb_array_elements($3::jsonb) WITH ORDINALITY AS e(item,n)`, op, changes, s.run.events)
 	return err
 }

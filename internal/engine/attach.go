@@ -7,11 +7,12 @@ type Attach struct {
 	Stage   string
 }
 
-func (s session) place(ctx context.Context, id ID, board, stage string) error {
-	_, err := s.Exec(ctx, `INSERT INTO flow.placements(record,board,stage,position)
+func (s session) place(ctx context.Context, id ID, board, stage string) (Placement, error) {
+	p := Placement{Board: board, Stage: stage}
+	err := s.QueryRow(ctx, `INSERT INTO flow.placements(record,board,stage,position)
  SELECT $1,$2,$3,coalesce(max(position),0)+1 FROM flow.placements
- WHERE board=$2 AND stage=$3 AND completed IS NULL`, id, board, stage)
-	return err
+ WHERE board=$2 AND stage=$3 AND completed IS NULL RETURNING id::text,position::text`, id, board, stage).Scan(&p.ID, &p.Position)
+	return p, err
 }
 
 // Attach starts a separate placement without cloning the record.
@@ -42,7 +43,8 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err := s.guard(board.Schema, entry, rec.Fields, false); err != nil {
 			return err
 		}
-		if err = s.place(ctx, id, r.board, in.Stage); err != nil {
+		p, err := s.place(ctx, id, r.board, in.Stage)
+		if err != nil {
 			return err
 		}
 		patch, err := s.effects(ctx, rec, "", false, &entry.When.Enter)
@@ -52,6 +54,8 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err = s.write(ctx, rec, patch); err != nil {
 			return err
 		}
+		s.emit(p, "", "placement.created", "stage.entered")
+		s.emit(p, "", entry.When.Enter.Emit...)
 		if err = s.arrive(ctx, id, r.board, entry); err != nil {
 			return err
 		}
@@ -59,8 +63,8 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err != nil {
 			return err
 		}
-		p, _ := placement(result, r.board)
-		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch}, append([]string{"placement.created", "stage.entered"}, entry.When.Enter.Emit...)...)
+
+		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch})
 	})
 	if err != nil {
 		return Record{}, err

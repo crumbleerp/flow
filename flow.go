@@ -4,6 +4,7 @@ package flow
 import (
 	"context"
 
+	"github.com/crumbleerp/flow/event"
 	"github.com/crumbleerp/flow/internal/engine"
 )
 
@@ -14,6 +15,9 @@ func Open(ctx context.Context, url string) (*App, error) {
 }
 
 type (
+	Event   = event.Event
+	Filter  = event.Filter
+	Cursor  = event.Cursor
 	Review  = engine.Review
 	Branch  = engine.Branch
 	App     = engine.App

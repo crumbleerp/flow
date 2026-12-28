@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/crumbleerp/flow/event"
 	"github.com/crumbleerp/flow/internal/migration"
 	"github.com/crumbleerp/flow/schema"
 	"github.com/jackc/pgx/v5"
@@ -16,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type ID string
+type ID = event.ID
 type Fields map[string]any
 type Record struct {
 	ID         ID          `json:"id"`

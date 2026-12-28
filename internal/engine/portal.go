@@ -15,7 +15,7 @@ var ErrWaiting = errors.New("waiting for portal completion")
 
 type portalRun struct {
 	moves  []automatic
-	events []string
+	events []emission
 	steps  []Fields
 	count  int
 }
@@ -103,14 +103,15 @@ func (s session) open(ctx context.Context, id, visit ID, parent Placement, board
 		if err == nil {
 			details["child"], details["outcome"] = child, outcome
 			s.run.steps = append(s.run.steps, details)
-			s.run.events = append(s.run.events, "portal.reused")
+			s.emit(Placement{ID: child, Board: board, Stage: rule.Stage}, visit, "portal.reused")
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 	}
-	if err = s.place(ctx, id, board, rule.Stage); err != nil {
+	placed, err := s.place(ctx, id, board, rule.Stage)
+	if err != nil {
 		return err
 	}
 	patch, err := s.effects(ctx, rec, "", false, &entry.When.Enter)
@@ -120,16 +121,13 @@ func (s session) open(ctx context.Context, id, visit ID, parent Placement, board
 	if err = s.write(ctx, rec, patch); err != nil {
 		return err
 	}
-	var child ID
-	if err = s.QueryRow(ctx, `INSERT INTO flow.branches(visit,board,child,watched)
- SELECT $1,$2,id,$3 FROM flow.placements WHERE record=$4 AND board=$2 AND completed IS NULL
- RETURNING child::text`, visit, board, watched, id).Scan(&child); err != nil {
+	if _, err = s.Exec(ctx, "INSERT INTO flow.branches(visit,board,child,watched) VALUES($1,$2,$3,$4)", visit, board, placed.ID, watched); err != nil {
 		return err
 	}
-	details["child"], details["fields"] = child, patch
+	details["child"], details["fields"] = placed.ID, patch
 	s.run.steps = append(s.run.steps, details)
-	s.run.events = append(s.run.events, "portal.opened", "placement.created", "stage.entered")
-	s.run.events = append(s.run.events, entry.When.Enter.Emit...)
+	s.emit(placed, visit, "portal.opened", "placement.created", "stage.entered")
+	s.emit(placed, visit, entry.When.Enter.Emit...)
 	return s.enter(ctx, id, board, entry)
 }
 
@@ -153,7 +151,7 @@ func (s session) finish(ctx context.Context, rec Record, p Placement, outcome st
 	if g == nil {
 		return ErrState
 	}
-	s.run.events = append(s.run.events, "placement.completed")
+	s.emit(p, visit, "placement.completed")
 	s.run.steps = append(s.run.steps, Fields{"visit": visit, "child": p.ID, "outcome": outcome})
 	return s.resolve(ctx, rec.ID, visit, *g)
 }
@@ -171,7 +169,11 @@ func (s session) resolve(ctx context.Context, id, visit ID, g schema.Portals) er
 	if err != nil {
 		return err
 	}
-	s.run.events = append(s.run.events, "portal.completed")
+	var parent Placement
+	if err = s.QueryRow(ctx, "SELECT p.id::text,p.board,v.stage FROM flow.visits v JOIN flow.placements p ON p.id=v.parent WHERE v.id=$1", visit).Scan(&parent.ID, &parent.Board, &parent.Stage); err != nil {
+		return err
+	}
+	s.emit(parent, visit, "portal.completed")
 	if !current {
 		return nil
 	}
@@ -181,11 +183,7 @@ func (s session) resolve(ctx context.Context, id, visit ID, g schema.Portals) er
 	}
 	effect := g.When.Completed
 	if effect.Move != "" {
-		var m automatic
-		if err = s.QueryRow(ctx, "SELECT p.board,v.stage FROM flow.visits v JOIN flow.placements p ON p.id=v.parent WHERE v.id=$1", visit).Scan(&m.board, &m.from); err != nil {
-			return err
-		}
-		m.to = effect.Move
+		m := automatic{parent.Board, parent.Stage, effect.Move}
 		s.run.moves = append(s.run.moves, m)
 	}
 	patch, err := s.effects(ctx, rec, "", false, &effect)
@@ -195,7 +193,7 @@ func (s session) resolve(ctx context.Context, id, visit ID, g schema.Portals) er
 	if err = s.write(ctx, rec, patch); err != nil {
 		return err
 	}
-	s.run.events = append(s.run.events, effect.Emit...)
+	s.emit(parent, visit, effect.Emit...)
 	s.run.steps = append(s.run.steps, Fields{"visit": visit, "fields": patch})
 	return nil
 }
