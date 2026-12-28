@@ -34,6 +34,9 @@ func (s *Subscription) Wait() error  { <-s.done; return s.err }
 func (s *Subscription) Close() error { s.cancel(); return s.Wait() }
 
 func (a *App) Close() {
+	if a.digest != nil {
+		return
+	}
 	a.listeners.Lock()
 	a.listeners.closed = true
 	var active []*Subscription
@@ -56,6 +59,9 @@ func (a *App) On(ctx context.Context, name string, handler event.Handler) (*Subs
 // Subscribe registers before returning. Each subscription owns one PostgreSQL
 // session outside the application pool so handlers may safely call back into Flow.
 func (a *App) Subscribe(ctx context.Context, opts event.Options, handler event.Handler) (*Subscription, error) {
+	if a.digest != nil {
+		return nil, ErrDenied
+	}
 	if handler == nil {
 		return nil, errors.New("event handler required")
 	}

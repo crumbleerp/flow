@@ -29,6 +29,9 @@ type reader interface {
 
 // Events reads committed events in cursor order, starting strictly after after.
 func (a *App) Events(ctx context.Context, f event.Filter, after event.Cursor, limit int) ([]event.Event, error) {
+	if a.digest != nil {
+		return nil, ErrDenied
+	}
 	return readEvents(ctx, a.pool, f, after, limit)
 }
 

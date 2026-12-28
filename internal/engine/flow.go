@@ -36,7 +36,8 @@ type Placement struct {
 
 type App struct {
 	pool      *pgxpool.Pool
-	listeners listeners
+	listeners *listeners
+	digest    []byte
 }
 type Records struct {
 	app   *App
@@ -61,7 +62,7 @@ func Open(ctx context.Context, url string) (*App, error) {
 		pool.Close()
 		return nil, errors.New("could not connect to PostgreSQL")
 	}
-	return &App{pool: pool, listeners: listeners{active: map[*Subscription]struct{}{}}}, nil
+	return &App{pool: pool, listeners: &listeners{active: map[*Subscription]struct{}{}}}, nil
 }
 func (a *App) Records(board string) Records { return Records{a, board} }
 
@@ -74,7 +75,16 @@ type session struct {
 	run      *portalRun
 }
 
+func (a *App) manage(ctx context.Context, fn func(session) error) error {
+	if a.digest != nil {
+		return ErrDenied
+	}
+	return a.transaction(ctx, fn)
+}
 func (a *App) run(ctx context.Context, fn func(session) error) error {
+	return a.manage(ctx, fn)
+}
+func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 	err := pgx.BeginTxFunc(ctx, a.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		// Share the migration lock so the definition and its physical tables cannot diverge.
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(1936486246)"); err != nil {

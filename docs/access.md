@@ -1,8 +1,7 @@
 # Access and delegation
 
-**Design stage.** Flow owns authorization. Authentication happens in the host
-application. Service profiles are optional. The following key names, CLI syntax
-and fallback rules are proposals.
+**Implemented in Go and PostgreSQL revision 5.** Flow owns authorization. Authentication happens in the host
+application. Service profiles are optional. Use the trusted host for provisioning.
 
 ## Built-in administrator
 
@@ -13,13 +12,11 @@ renames, edits and removal through config, migration, GraphQL, CLI and embedded
 operations. A failed application leaves all existing grants intact.
 
 The built-in role exists before users log in. It is never assigned merely
-because a person is the first to sign in. Bootstrap of the initial administrator
-is a separate open decision. Proposed safeguard: disallow inheriting admin or
-using it as a service default. Only explicit administrative assignment grants it.
+because a person is the first to sign in. Only the trusted database host may explicitly grant admin. Inheritance and service defaults cannot include admin. Only explicit administrative assignment grants it.
 
 ## Identity profile
 
-The host updates a profile during authenticated sign-in. The proposed shape is
+The host updates a profile during authenticated sign-in. Login.External identifies the subject. Supply the other fields in Login.Profile. The combined shape is
 
 ~~~json
 {
@@ -67,7 +64,7 @@ roles:
 ~~~
 
 Provision a server-side issuer credential once, with an explicit delegation
-ceiling. For example, the proposed CLI command below restricts delegation to
+ceiling. For example, the CLI command below restricts delegation to
 the manager role. A missing services section never grants administration.
 
 ~~~sh
@@ -77,7 +74,7 @@ flow keys create --name website --delegate manager
 1. The host authenticates a user and supplies a stable external subject ID.
 2. The server uses its issuer key to request a user key. Flow resolves the
    identity within the default issuer namespace. The client cannot choose it.
-3. Flow combines roles assigned by an administrator, matched YAML rules and
+3. Flow combines roles assigned by an administrator, a service default and
    an authorized service assignment. A login can request a subset of these
    grants. Assignment requires a separate explicit delegation permission.
 4. Flow intersects current subject grants, issuer limits and requested scope.
@@ -89,8 +86,7 @@ flow keys create --name website --delegate manager
 
 An existing key cannot gain scope beyond its issued ceiling. Recheck permissions
 for each operation and event delivery, including after role or key revocation.
-A user with no grants starts with no access. The first local administrator's
-bootstrap mechanism remains open.
+A user with no grants starts with no access. 
 
 ## Optional service profiles
 
@@ -115,8 +111,8 @@ The service ID comes from the credential. A request cannot switch profiles.
 
 ~~~sh
 flow validate
-flow plan
-flow apply
+flow migrate plan
+flow migrate apply
 flow keys create --name support-bot --service support --delegate reader
 ~~~
 
@@ -139,7 +135,7 @@ them first. A misspelled profile never falls back to the default.
 | `services` | Map, optional | Absent or empty uses a default issuer namespace. No separate service registration. |
 | `services.<id>.roles` | Required list for named profiles | Upper limit on delegation. Empty disables delegation. |
 | `services.<id>.default` | Role ID, optional | Initial role for a new identity if permitted. Must belong to roles. |
-| `services.<id>.ttl` | Positive duration, optional | Maximum user key lifetime. Otherwise use the instance limit. The numeric default is undecided. |
+| `services.<id>.ttl` | Positive duration, optional | Maximum user key lifetime. Otherwise use the instance limit. The instance limit is 24h. |
 
 ## Combining grants
 
@@ -154,5 +150,50 @@ counts. For writes check the current row and the proposed result so a user
 cannot bypass assignment rules by editing the owner. Protect nested fields,
 sibling placements, history, attachments, relations and event payloads too.
 
-Identity assignment rule syntax and initial key bootstrap are pending decisions.
+Automatic assignment beyond a service default remains a proposal.
 See [expressions](workflow.md) for the shared predicate language.
+
+## Embedded login
+
+~~~go
+issuer, err := app.CreateIssuer(ctx, flow.Issuer{
+    Name: "website", Service: "website", Delegate: []string{"reader", "manager"},
+})
+if err != nil { return err }
+session, err := app.WithKey(issuer.Secret).Login(ctx, flow.Login{
+    External: subject, Profile: flow.Fields{"name": displayName},
+    Scope: []string{"reader"}, TTL: time.Hour,
+})
+if err != nil { return err }
+user := app.WithKey(session.Secret)
+~~~
+
+Use [sales access](../examples/sales/access.yaml) for this example. Open the
+host with flow.Open and close it on shutdown. WithKey borrows that pool and
+stores a digest. Closing a borrowed handle has no effect. An empty secret never
+selects host privileges. Only the original database host manages credentials.
+Never expose that handle or connection string to untrusted consumers.
+
+- Issuer.Name is a required nonblank label. Delegate is a nonempty list of
+  distinct custom role names. Optional Service limits delegation and lifetime.
+  Each issuer UUID is a stable namespace even across rotation. The trusted
+  host calling Login directly uses a separate default namespace.
+- Login.External is required, up to 512 bytes. Profile is a partial object.
+  Avatar accepts absolute HTTP(S) URLs. Metadata is replaced as a whole.
+  Failed issuance rolls back the profile update. The service default applies
+  only on first creation if delegated.
+- Issuer.Assign defaults to false. Enabling it permits Login.Assign to add
+  delegated roles persistently. Only supply trusted server-side assignments.
+  Login.Scope narrows the issued session to distinct assigned roles. Omitting
+  it uses all permitted roles. An empty list creates a session with zero roles.
+  Login.TTL defaults to the smaller of the service cap and 24 hours. Explicit
+  durations must be between one second and that cap. Issuers last until revoked.
+- Credential.Secret is returned once. Credential.Key contains ID, Name,
+  optional Service, Subject UUID for sessions, Roles ceiling, Assign flag,
+  optional Expires and Revoked times. Key(ctx,id) retrieves this metadata.
+  Rotate(ctx,id) replaces the secret without changing ID, grants or expiry.
+  Revoke(ctx,id) invalidates a key and blocks sessions of a revoked issuer.
+- Identity(ctx,id) returns ID, External, Profile and assigned Roles.
+  Grant(ctx,id,roles) replaces all assignments. An empty list clears them.
+  Explicit admin assignment requires the trusted host and a direct host login
+  for an admin session. Issuers can never delegate admin.

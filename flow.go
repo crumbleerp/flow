@@ -15,6 +15,11 @@ func Open(ctx context.Context, url string) (*App, error) {
 }
 
 type (
+	Issuer       = engine.Issuer
+	Key          = engine.Key
+	Login        = engine.Login
+	Identity     = engine.Identity
+	Credential   = engine.Credential
 	Subscription = engine.Subscription
 	Subscribe    = event.Options
 	Handler      = event.Handler
@@ -42,6 +47,8 @@ type (
 )
 
 var (
+	ErrDenied         = engine.ErrDenied
+	ErrKey            = engine.ErrKey
 	ErrConsumerBusy   = engine.ErrConsumerBusy
 	ErrConsumerFilter = engine.ErrConsumerFilter
 	ErrWaiting        = engine.ErrWaiting
