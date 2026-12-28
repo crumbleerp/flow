@@ -245,3 +245,22 @@ Event.comment carries the message UUID on replay and subscriptions.
 Invalid identifiers, out-of-range pagination limits and invalid writable
 fields return INVALID_INPUT in extensions.code. Writable field errors name
 the path in the message, for example `fields.name: required field`.
+
+Pass user text and reaction symbols as JSON variables. The current parser
+rejects characters outside the Basic Multilingual Plane in inline GraphQL
+strings, including a literal thumbs-up emoji. Variables preserve them.
+
+~~~graphql
+mutation React($id: ID!, $symbol: String!) {
+  react(id: $id, symbol: $symbol, value: true) {
+    reactions { symbol count mine }
+  }
+}
+~~~
+
+~~~json
+{"id":"01a2bcdb-1e35-7bf4-bf23-43daacd63c84","symbol":"👍"}
+~~~
+
+Replace id with the message UUID. Sending the same reaction twice under
+one identity leaves the count unchanged.
