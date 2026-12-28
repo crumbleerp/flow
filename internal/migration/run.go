@@ -35,7 +35,10 @@ var audit string
 //go:embed relations.sql
 var relations string
 
-const Version = 7
+//go:embed comments.sql
+var comments string
+
+const Version = 8
 
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
@@ -78,7 +81,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations), strings.TrimSpace(comments))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -106,6 +109,9 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			}
 			if version < 7 {
 				plan = append(plan, strings.TrimSpace(relations))
+			}
+			if version < 8 {
+				plan = append(plan, strings.TrimSpace(comments))
 			}
 			var saved []byte
 			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {

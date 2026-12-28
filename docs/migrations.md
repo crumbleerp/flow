@@ -99,3 +99,10 @@ are unchanged. A link uses an independent UUIDv7 and retains its history
 after removal. Active link uniqueness and the single-parent constraint are
 also enforced by partial unique indexes. The migration does not infer links
 from existing foreign keys.
+
+## Engine revision 8
+
+Run `flow migrate apply -c flow.yaml` with the current configuration before
+starting Flow. This creates threaded comments, per-actor reactions, root
+and reply indexes and a comment history target. Existing record versions,
+relations and outbox cursors are preserved. No object storage is required.

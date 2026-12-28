@@ -1,6 +1,6 @@
 # Access and delegation
 
-**Implemented in Go and PostgreSQL revision 7.** Flow owns authorization. Authentication happens in the host
+**Implemented in Go and PostgreSQL revision 8.** Flow owns authorization. Authentication happens in the host
 application. Service profiles are optional. Use the trusted host for provisioning.
 
 ## Built-in administrator
