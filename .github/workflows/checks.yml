@@ -189,7 +189,9 @@ jobs:
 
   npm:
     needs: release
-    if: vars.FLOW_PUBLISH_NPM == 'true'
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -200,16 +202,25 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-      - name: Publish SDK before Nuxt
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish SDK before Nuxt with npm trusted publishing
         run: |
+          npm install -g npm@12.2.3 --ignore-scripts
           cd assets
           sha256sum --check SHA256SUMS
           version="${GITHUB_REF_NAME#v}"
           channel=latest
           if [[ "$version" == *-* ]]; then channel=next; fi
           for pkg in flow flow-nuxt; do
-            npm publish "./crumbleerp-$pkg-$version.tgz" --access public --tag "$channel" --ignore-scripts
+            file="./crumbleerp-$pkg-$version.tgz"
+            url="https://registry.npmjs.org/@crumbleerp/$pkg/$version"
+            status=$(curl -sS --retry 3 -o metadata.json -w '%{http_code}' "$url")
+            case "$status" in
+              200)
+                integrity="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+                jq -e --arg hash "$integrity" '.dist.integrity == $hash' metadata.json
+                echo "@crumbleerp/$pkg@$version already published with matching integrity"
+                ;;
+              404) npm publish "$file" --access public --tag "$channel" --provenance --ignore-scripts ;;
+              *) echo "Unexpected npm response $status for $url" >&2; exit 1 ;;
+            esac
           done

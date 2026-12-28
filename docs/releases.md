@@ -58,12 +58,16 @@ unchanged. To reproduce locally run `pnpm --dir sdk build` after installing
 dependencies, then `node scripts/pack-sdk.mjs v0.1.0-rc.0 dist/assets`
 after building the matching binary archives.
 
-Publishing packages to npm is opt-in. Set the repository variable
-FLOW_PUBLISH_NPM to true and configure the NPM_TOKEN secret with permission
-to publish both packages under @crumbleerp. Stable releases use latest,
-prereleases use next. Without this setting the tarballs remain available
-through GitHub Releases. Publication across registries is not atomic.
-Check existing tags and package versions before retrying a partial release.
+After the GitHub Release succeeds, the npm job publishes `@crumbleerp/flow`
+and then `@crumbleerp/flow-nuxt` from the verified release archives.
+Stable versions use `latest` and prereleases use `next`. Both packages trust
+GitHub Actions OIDC for `crumbleerp/flow` and workflow `checks.yml`.
+Only the npm job has `id-token: write`. It publishes with provenance.
+Update both trusted publishers in npm before renaming the workflow or repository.
+
+If npm fails after the release, rerun just the failed job. It skips an existing
+version only when the registry SHA-512 matches the exact archive. A mismatch
+stops the job. Investigate the discrepancy before cutting a new version.
 
 ## Quickstart archive
 
