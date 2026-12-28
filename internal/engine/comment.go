@@ -64,6 +64,9 @@ func (a *App) Post(ctx context.Context, in Post) (Comment, error) {
 		if err != nil {
 			return err
 		}
+		if err = s.media(ctx, out, pl, nil); err != nil {
+			return err
+		}
 		return s.logComment(ctx, out, pl, "comment.created")
 	})
 	if err != nil {
@@ -158,6 +161,9 @@ func (a *App) changeComment(ctx context.Context, id ID, in changeComment) (Comme
 						return err
 					}
 					c.Content = in.content
+				}
+				if err = s.media(ctx, c, pl, out.Content); err != nil {
+					return err
 				}
 			case "thread.pinned", "thread.unpinned":
 				c.Pinned = in.action == "thread.pinned"

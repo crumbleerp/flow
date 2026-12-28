@@ -119,3 +119,79 @@ func TestCardFile(t *testing.T) {
 		t.Fatal(events, err)
 	}
 }
+
+func TestMedia(t *testing.T) {
+	a, _ := storageApp(t)
+	ctx := t.Context()
+	issuer, err := a.CreateIssuer(ctx, flow.Issuer{Name: "team", Service: "team", Delegate: []string{"contributor"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := a.WithKey(issuer.Secret).Login(ctx, flow.Login{External: "u"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := a.WithKey(key.Secret)
+	guest, err := a.Login(ctx, flow.Login{External: "guest", Assign: []string{"reader"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := a.WithKey(guest.Secret)
+	id := lead(t, a, "", 10)
+	r, err := a.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := upload(t, u, flow.Scope{Type: "card", ID: string(id)})
+	if _, err = v.Download(ctx, card.ID); err == nil {
+		t.Fatal("reader downloaded card file")
+	}
+	for _, scope := range []flow.Scope{{Type: "instance"}, {Type: "service", ID: "team"}, {Type: "record", ID: string(id)}, {Type: "placement", ID: string(r.Placements[0].ID)}} {
+		ticket := upload(t, u, scope)
+		part := flow.Part{Type: "file", Attachment: ticket.ID}
+		if _, err = u.Download(ctx, ticket.ID); err == nil {
+			t.Fatal("unbound download")
+		}
+		if _, err = u.Post(ctx, flow.Post{Scope: scope, Content: []flow.Part{part, {Type: "file", Attachment: card.ID}}}); !errors.Is(err, flow.ErrFile) {
+			t.Fatal(err)
+		}
+		if _, err = u.Post(ctx, flow.Post{Scope: scope, Content: []flow.Part{{Type: "image", Attachment: ticket.ID}}}); !errors.Is(err, flow.ErrFile) {
+			t.Fatal(err)
+		}
+		msg, err := u.Post(ctx, flow.Post{Scope: scope, Content: []flow.Part{{Type: "text", Text: "review"}, part}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = v.Download(ctx, ticket.ID); err == nil {
+			t.Fatal("reader downloaded media")
+		}
+		if _, err = u.Download(ctx, ticket.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = u.Post(ctx, flow.Post{Scope: scope, Content: []flow.Part{part}}); err == nil {
+			t.Fatal("reused media")
+		}
+		page, err := u.Files(ctx, id, "", 10)
+		if err != nil || len(page) != 1 || page[0].ID != card.ID {
+			t.Fatal(page, err)
+		}
+		if _, err = u.DeleteComment(ctx, msg.ID, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = u.Download(ctx, ticket.ID); err == nil {
+			t.Fatal("deleted media")
+		}
+	}
+	ev, err := u.Events(ctx, flow.Filter{Name: "attachment.created"}, 0, 20)
+	if err != nil || len(ev) != 5 || ev[1].Comment == "" {
+		t.Fatal(ev, err)
+	}
+
+}
+func TestNoStorage(t *testing.T) {
+	a, _ := setup(t)
+	_, err := a.Post(t.Context(), flow.Post{Scope: flow.Scope{Type: "instance"}, Content: []flow.Part{{Type: "text", Text: "test"}, {Type: "image", Attachment: "id"}}})
+	if !errors.Is(err, flow.ErrDisabled) {
+		t.Fatal(err)
+	}
+}

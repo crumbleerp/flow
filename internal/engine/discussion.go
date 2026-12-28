@@ -17,9 +17,10 @@ type Scope struct {
 	ID   string `json:"id,omitempty"`
 }
 type Part struct {
-	Type     string `json:"type"`
-	Text     string `json:"text,omitempty"`
-	Identity ID     `json:"identity,omitempty"`
+	Attachment ID     `json:"attachment,omitempty"`
+	Type       string `json:"type"`
+	Text       string `json:"text,omitempty"`
+	Identity   ID     `json:"identity,omitempty"`
 }
 type Post struct {
 	Scope   Scope
@@ -109,11 +110,11 @@ func (s session) parts(ctx context.Context, content []Part) error {
 		switch p.Type {
 		case "text":
 			size += len(p.Text)
-			if p.Identity != "" || strings.TrimSpace(p.Text) == "" || size > 65536 {
+			if p.Attachment != "" || p.Identity != "" || strings.TrimSpace(p.Text) == "" || size > 65536 {
 				return ErrComment
 			}
 		case "mention":
-			if p.Text != "" || p.Identity == "" {
+			if p.Attachment != "" || p.Text != "" || p.Identity == "" {
 				return ErrComment
 			}
 			var ok bool
@@ -121,6 +122,13 @@ func (s session) parts(ctx context.Context, content []Part) error {
 				return err
 			}
 			if !ok {
+				return ErrComment
+			}
+		case "image", "audio", "video", "file":
+			if s.def.Storage == nil {
+				return ErrDisabled
+			}
+			if p.Text != "" || p.Identity != "" || p.Attachment == "" {
 				return ErrComment
 			}
 		default:

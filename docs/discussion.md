@@ -1,7 +1,7 @@
 # Threaded comments and attachments
 
 **Implemented in revision 8.** Use one threaded message model for general chat and record
-discussions. Text and mention parts work without storage. Media parts and uploads are planned for the S3 adapter.
+discussions. Text and mention parts work without storage. Revision 9 enables [media parts](attachments.md) with S3.
 
 ## Scope
 
@@ -40,7 +40,7 @@ Require explicit scope on a root to avoid publishing a private note by mistake.
 - Resolve or reopen a root thread. Resolving locks new replies while
   resolved and keeps existing messages readable. This affects only the thread.
 
-## Planned media example
+## Media example
 
 A reviewer replies to a comment with text, an annotated image and a document.
 The client has already uploaded both objects. The order of parts matters.
@@ -64,7 +64,7 @@ The client has already uploaded both objects. The order of parts matters.
 | `parent` | Optional comment ID | Omit for a root. Replies omit scope. Reject cross-scope parents and reparenting. |
 | `content[].identity` | Required for mention | Existing Flow identity UUID. No profile is returned. |
 | `content` | Required ordered list | At least one meaningful part. Text-only, media-only and mixed comments use the same representation. |
-| `content[].type` | Required string | text or mention. Other values are rejected until media support ships. |
+| `content[].type` | Required string | text, mention, image, video, audio or file. Media requires attachment. |
 | `content[].text` | Required for text | Reject whitespace-only text and an attachment on the same part. |
 | `content[].attachment` | Required for media | A ready, authorized attachment ID. Never accept an arbitrary bucket key. |
 

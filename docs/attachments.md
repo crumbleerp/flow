@@ -133,3 +133,20 @@ recognized by Go's http.DetectContentType, or application/octet-stream for
 opaque files. Signature checks are not malware scanning. A mismatch returns
 ErrFile. Upload URLs require the original size and type. The application
 must protect both kinds of signed URLs as temporary credentials.
+
+## Message media
+
+Use the exact instance, service, record or placement scope of the intended
+thread in Upload. Confirm verifies the file but does not publish it. Supply
+its ID in a Part with type image, audio, video or file. File accepts any
+verified MIME type, the other three require a matching MIME category.
+Omit text and identity on media parts. An uploader can bind the ID once,
+to one comment. Duplicates, mixing scopes, card IDs and mismatched types
+abort the entire message transaction. Reactions and text editing cannot
+grant file access. Only discussion participants can request downloads.
+
+Editing can retain existing parts or bind new ones. Omitting a previous
+file detaches it, as does deleting the message. A file event includes the
+comment ID and follows the same permissions as that message. With storage
+disabled, mixed posts fail as a unit. Existing comments retain their IDs
+and content references. Text-only posting continues to work.
