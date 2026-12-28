@@ -47,4 +47,23 @@ func TestRecords(t *testing.T) {
 	if len(rows) != 0 {
 		t.Fatal(rows)
 	}
+
+	var sub flow.Record
+	run(&sub, "records", "create", "sales", "--parent", id, "--set", "name=Child")
+	run(&rows, "records", "list", "sales", "--linked", id, "--kind", "children")
+	if len(rows) != 1 || rows[0].ID != sub.ID {
+		t.Fatal(rows)
+	}
+	var edge flow.Relation
+	run(&edge, "relations", "link", id, "--kind", "blocks", "--target", string(sub.ID))
+	var edges []flow.Relation
+	run(&edges, "relations", "list", string(sub.ID), "--kind", "blocked_by")
+	if len(edges) != 1 || edges[0] != edge {
+		t.Fatal(edges)
+	}
+	run(nil, "relations", "unlink", string(edge.ID))
+	run(&edges, "relations", "list", id)
+	if len(edges) != 1 || edges[0].Kind != "parent" {
+		t.Fatal(edges)
+	}
 }

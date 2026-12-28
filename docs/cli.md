@@ -175,3 +175,20 @@ session keys. The optional --listen flag defaults to 127.0.0.1:8080. Only
 POST /graphql is mounted. For remote use terminate TLS at the reverse proxy
 and disable response buffering for [subscriptions](graphql.md#events-and-subscriptions).
 SIGINT and SIGTERM cancel streams and allow five seconds for shutdown.
+
+## Relations and subtasks
+
+~~~sh
+parent=$(flow records create sales --set name=Contract | jq -er .id)
+child=$(flow records create sales --parent "$parent" --set name=Review | jq -er .id)
+flow records list sales --linked "$parent" --kind children
+edge=$(flow relations link "$child" --kind blocks --target "$parent" | jq -er .id)
+flow relations list "$parent" --kind blocked_by
+flow relations unlink "$edge"
+~~~
+
+Parent and target take record UUIDs. Pass --linked and --kind together for
+record queries. The relations list command returns canonical links. Optional
+--kind selects a direction, --after takes an exclusive link UUID and --limit
+defaults to 100 (1–1000). Unlink takes a link UUID. See [relations](relations.md)
+for permissions and lifecycle behavior.

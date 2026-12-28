@@ -14,6 +14,7 @@ import (
 
 func records() *cobra.Command {
 	group := &cobra.Command{Use: "records", Short: "Manage records in the applied configuration"}
+	var parent, linked, kind string
 	var createStage, board, before, after string
 	var sets []string
 	var list flow.List
@@ -23,16 +24,32 @@ func records() *cobra.Command {
 		if err != nil {
 			return nil, err
 		}
-		return a.Records(arg).Create(ctx, flow.Create{Stage: createStage, Fields: fields})
+		return a.Records(arg).Create(ctx, flow.Create{Parent: flow.ID(parent), Stage: createStage, Fields: fields})
 	})
 	create.Flags().StringArrayVar(&sets, "set", nil, "field=value (plain text or JSON literal), repeatable")
+	create.Flags().StringVar(&parent, "parent", "", "parent record UUID for an atomic subtask")
+	create.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if cmd.Flags().Changed("parent") && parent == "" {
+			return errors.New("expected parent UUID")
+		}
+		return nil
+	}
 	create.Flags().StringVar(&createStage, "stage", "", "creation stage (defaults to initial)")
 	get := command("get ID", "Read a record and its active placements", func(ctx context.Context, a *flow.App, arg string) (any, error) {
 		return a.Get(ctx, flow.ID(arg))
 	})
 	read := command("list BOARD", "List active records in board order", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		if linked != "" || kind != "" {
+			if linked == "" || kind == "" {
+				return nil, errors.New("provide --linked and --kind together")
+			}
+			list.Linked = &flow.Linked{Record: flow.ID(linked), Kind: kind}
+		}
 		return a.Records(arg).List(ctx, list)
 	})
+	read.Flags().StringVar(&linked, "linked", "", "anchor record UUID")
+	read.Flags().StringVar(&kind, "kind", "", "direction from the anchor, e.g. children")
+	read.MarkFlagsRequiredTogether("linked", "kind")
 	read.Flags().StringArrayVar(&list.Where, "where", nil, "record predicate, repeat for AND")
 	read.Flags().StringArrayVar(&list.Order, "order", nil, "sort field, prefix with - for descending, repeatable")
 	read.Flags().StringVar(&list.Stage, "stage", "", "filter by stage")
