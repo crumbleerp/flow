@@ -4,3 +4,7 @@
 .env.*
 !.env.example
 .DS_Store
+/sdk/**/node_modules/
+/sdk/**/dist/
+/sdk/**/.nuxt/
+/sdk/**/.output/
