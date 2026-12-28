@@ -102,14 +102,22 @@ func records() *cobra.Command {
 type action func(context.Context, *flow.App, string) (any, error)
 
 func command(use, short string, run action) *cobra.Command {
-	return &cobra.Command{Use: use, Short: short, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	return operation(use, short, cobra.ExactArgs(1), run)
+}
+
+func operation(use, short string, validate cobra.PositionalArgs, run action) *cobra.Command {
+	return &cobra.Command{Use: use, Short: short, Args: validate, RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
-		app, err := open(ctx)
+		app, closeApp, err := open(ctx)
 		if err != nil {
 			return err
 		}
-		defer app.Close()
-		result, err := run(ctx, app, args[0])
+		defer closeApp()
+		var arg string
+		if len(args) > 0 {
+			arg = args[0]
+		}
+		result, err := run(ctx, app, arg)
 		if err != nil {
 			return err
 		}

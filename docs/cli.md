@@ -126,3 +126,38 @@ reader acknowledges after writing a line successfully. This does not confirm
 downstream processing in a pipe. A failed output stops the reader. Restart
 with the same consumer and filter to resume. For acknowledgement after
 business processing use the Go handler API.
+
+## Identities and keys
+
+Apply [the access example](../examples/sales/access.yaml) with database
+revision 5. The CLI is a trusted server tool. Anyone with the database
+connection string can operate as the host. Keep it out of client applications.
+FLOW_API_KEY selects a scoped handle when set. Empty or invalid values do
+not fall back to host privileges. Migration commands require it to be unset.
+
+~~~sh
+flow migrate apply -c examples/sales/access.yaml
+issuer=$(flow keys create --name website --service website --delegate reader | jq -er .secret)
+session=$(FLOW_API_KEY="$issuer" flow identities login user_519 --ttl 15m | jq -er .secret)
+FLOW_API_KEY="$session" flow records list sales
+unset issuer session
+~~~
+
+Run without shell tracing and protect stdout. Create, rotate and login return
+a JSON credential with a one-time secret. See [access](access.md) for scopes,
+role validation, expiry, profile semantics and revocation.
+
+| Command | Arguments and output |
+| --- | --- |
+| keys create | Required --name and --delegate role list. Optional --service and --assign to allow persistent assignment. Returns an issuer. |
+| keys get ID | Key UUID. Returns metadata only. |
+| keys rotate ID | Active key UUID. Returns the replacement credential. |
+| keys revoke ID | Key UUID. Returns the revoked ID. |
+| identities login EXTERNAL | Required stable external subject. Optional repeated --set name=value, --set avatar=null or --set 'metadata={"locale":"en"}'. Optional --ttl duration, --assign role list, --scope role list or --empty for zero scope. Returns a session. |
+| identities get ID | Identity UUID. Returns the internal profile and roles. |
+| identities grant ID | Identity UUID and either --roles list or --clear. Replaces assignments and returns the ID. |
+
+Use comma-separated role lists. Only login accepts an issuer credential.
+Other management operations require host access. A trusted host can bootstrap
+a direct administrative session with flow identities login EXTERNAL --assign
+admin. A service attempting the same operation receives permission denied.

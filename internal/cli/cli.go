@@ -43,6 +43,9 @@ func New() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if _, set := os.LookupEnv("FLOW_API_KEY"); set {
+				return flow.ErrDenied
+			}
 			url := os.Getenv("FLOW_DATABASE_URL")
 			if url == "" {
 				return errors.New("set FLOW_DATABASE_URL to a dedicated PostgreSQL 18 database")
@@ -74,14 +77,21 @@ func New() *cobra.Command {
 			return nil
 		}})
 	}
-	root.AddCommand(migrate, records(), events())
+	root.AddCommand(migrate, records(), events(), keys(), identities())
 	return root
 }
 
-func open(ctx context.Context) (*flow.App, error) {
+func open(ctx context.Context) (*flow.App, func(), error) {
 	url := os.Getenv("FLOW_DATABASE_URL")
 	if url == "" {
-		return nil, errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
+		return nil, nil, errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
 	}
-	return flow.Open(ctx, url)
+	host, err := flow.Open(ctx, url)
+	if err != nil {
+		return nil, nil, err
+	}
+	if key, set := os.LookupEnv("FLOW_API_KEY"); set {
+		return host.WithKey(key), host.Close, nil
+	}
+	return host, host.Close, nil
 }

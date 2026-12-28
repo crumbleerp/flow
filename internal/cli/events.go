@@ -30,11 +30,11 @@ func events() *cobra.Command {
 		if limit < 1 || limit > 1000 {
 			return errors.New("limit must be between 1 and 1000")
 		}
-		app, err := open(cmd.Context())
+		app, closeApp, err := open(cmd.Context())
 		if err != nil {
 			return err
 		}
-		defer app.Close()
+		defer closeApp()
 		page, err := app.Events(cmd.Context(), filter(), flow.Cursor(after), limit)
 		if err != nil {
 			return err
@@ -43,11 +43,11 @@ func events() *cobra.Command {
 	}}
 	list.Flags().IntVar(&limit, "limit", 100, "page size (1-1000)")
 	watch := &cobra.Command{Use: "watch", Short: "Stream newline-delimited JSON until interrupted", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		app, err := open(cmd.Context())
+		app, closeApp, err := open(cmd.Context())
 		if err != nil {
 			return err
 		}
-		defer app.Close()
+		defer closeApp()
 		opts := flow.Subscribe{Filter: filter(), Consumer: consumer, Attempts: 1}
 		if cmd.Flags().Changed("after") {
 			cursor := flow.Cursor(after)

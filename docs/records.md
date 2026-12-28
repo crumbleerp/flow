@@ -3,9 +3,9 @@
 Import `github.com/crumbleerp/flow` as `flow`. The root package exports
 the public types and errors. Implementation details live in internal/engine.
 
-**Implemented for trusted Go hosts.** The caller has database-level privileges.
-Do not expose this interface to untrusted users. Identity and key authorization
-are planned. The PostgreSQL role is the current audit actor.
+The original host has database-level privileges and uses the PostgreSQL role
+for audit. Use [app.WithKey](access.md) per request to enforce role, row
+and field permissions and record the acting identity UUID.
 
 Apply the [sales example](cli.md) first. Use the applied revision even if the
 local YAML has changed. One App owns a concurrency-safe connection pool.
