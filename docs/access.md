@@ -1,6 +1,6 @@
 # Access and delegation
 
-**Implemented in Go and PostgreSQL revision 5.** Flow owns authorization. Authentication happens in the host
+**Implemented in Go and PostgreSQL revision 6.** Flow owns authorization. Authentication happens in the host
 application. Service profiles are optional. Use the trusted host for provisioning.
 
 ## Built-in administrator
@@ -12,7 +12,7 @@ renames, edits and removal through config, migration, GraphQL, CLI and embedded
 operations. A failed application leaves all existing grants intact.
 
 The built-in role exists before users log in. It is never assigned merely
-because a person is the first to sign in. Only the trusted database host may explicitly grant admin. Inheritance and service defaults cannot include admin. Only explicit administrative assignment grants it.
+because a person is the first to sign in. Only the trusted database host may explicitly grant admin. Inheritance and service defaults cannot include admin.
 
 ## Identity profile
 
@@ -73,7 +73,7 @@ flow keys create --name website --delegate manager
 
 1. The host authenticates a user and supplies a stable external subject ID.
 2. The server uses its issuer key to request a user key. Flow resolves the
-   identity within the default issuer namespace. The client cannot choose it.
+   identity within that issuer’s namespace. The client cannot choose it.
 3. Flow combines roles assigned by an administrator, a service default and
    an authorized service assignment. A login can request a subset of these
    grants. Assignment requires a separate explicit delegation permission.
@@ -86,7 +86,7 @@ flow keys create --name website --delegate manager
 
 An existing key cannot gain scope beyond its issued ceiling. Recheck permissions
 for each operation and event delivery, including after role or key revocation.
-A user with no grants starts with no access. 
+A user with no grants starts with no access.
 
 ## Optional service profiles
 
@@ -132,7 +132,7 @@ them first. A misspelled profile never falls back to the default.
 | `…where` | Boolean expression, omitted unrestricted within the grant | Restricts this grant to matching records. Validate field types and reject unsupported SQL predicates. |
 | `roles.<id>.records.<schema>.view` | Field list, default empty | Readable common fields for records accessible through the pipeline. |
 | `roles.<id>.records.<schema>.edit` | Field list, default empty | Writable fields. Engine-managed fields reject direct updates. |
-| `services` | Map, optional | Absent or empty uses a default issuer namespace. No separate service registration. |
+| `services` | Map, optional | Each issuer retains its own namespace. No separate service registration. |
 | `services.<id>.roles` | Required list for named profiles | Upper limit on delegation. Empty disables delegation. |
 | `services.<id>.default` | Role ID, optional | Initial role for a new identity if permitted. Must belong to roles. |
 | `services.<id>.ttl` | Positive duration, optional | Maximum user key lifetime. Otherwise use the instance limit. The instance limit is 24h. |

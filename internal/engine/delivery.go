@@ -34,6 +34,9 @@ func (s session) visibleEvent(ctx context.Context, e *event.Event) (bool, error)
 	if s.access == nil {
 		return true, nil
 	}
+	if e.Record == "" {
+		return false, nil
+	}
 	rec, err := s.get(ctx, e.Record)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

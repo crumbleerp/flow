@@ -1,6 +1,6 @@
 # Events
 
-Use [database revision 5](migrations.md#engine-revision-5). The trusted host
+Use [database revision 6](migrations.md#engine-revision-6). The trusted host
 and admin can read the full stream. Filters narrow the stream within the
 [session permissions](access.md). A restricted session must have both view
 and events on a currently visible active placement matching the event board.
@@ -133,3 +133,14 @@ uses one dedicated PostgreSQL session outside the application pool. Use a
 direct or session-pooled connection. PostgreSQL LISTEN wakes readers.
 Notifications carry no data. The committed outbox is polled at least every
 five seconds when idle to recover missed notifications.
+
+## Credential audit
+
+The host and admin also see key.created, key.rotated, key.revoked and
+identity.granted (explicit grants and login assignments). Record is empty and Version is zero.
+Payload contains the key UUID or subject UUID and, for creation and grants,
+the role names. The actor is the issuer UUID for delegated login and the
+database role for host operations. No secret, digest, external subject or
+profile is included. Repeated revocation is idempotent. Expiry is evaluated
+on use and has no timer event. A login that adds roles explicitly emits both key.created and
+identity.granted in one transaction.

@@ -61,7 +61,13 @@ func (s session) issue(ctx context.Context, k Key, issuer ID) (Credential, error
 	secret := "flow_" + rand.Text()
 	key, err := scanKey(s.QueryRow(ctx, `INSERT INTO flow.keys(digest,name,subject,issuer,service,roles,assign,expires)
  VALUES($1,$2,nullif($3,'')::uuid,nullif($4,'')::uuid,$5,$6,$7,$8) RETURNING `+keyColumns, digest(secret), k.Name, string(k.Subject), string(issuer), k.Service, k.Roles, k.Assign, k.Expires))
-	return Credential{key, secret}, err
+	if err != nil {
+		return Credential{}, err
+	}
+	if issuer != "" {
+		s.actor = string(issuer)
+	}
+	return Credential{key, secret}, s.audit(ctx, "key.created", key.ID, "", key.Roles)
 }
 
 func (a *App) CreateIssuer(ctx context.Context, in Issuer) (Credential, error) {
@@ -104,7 +110,10 @@ func (a *App) Rotate(ctx context.Context, id ID) (Credential, error) {
 	err := a.manage(ctx, func(s session) error {
 		var err error
 		key, err = scanKey(s.QueryRow(ctx, "UPDATE flow.keys SET digest=$2 WHERE id=$1 AND revoked IS NULL AND (expires IS NULL OR expires>clock_timestamp()) RETURNING "+keyColumns, id, digest(secret)))
-		return err
+		if err != nil {
+			return err
+		}
+		return s.audit(ctx, "key.rotated", id, "", nil)
 	})
 	if err != nil {
 		return Credential{}, err
@@ -113,10 +122,20 @@ func (a *App) Rotate(ctx context.Context, id ID) (Credential, error) {
 }
 func (a *App) Revoke(ctx context.Context, id ID) error {
 	return a.manage(ctx, func(s session) error {
-		tag, err := s.Exec(ctx, "UPDATE flow.keys SET revoked=coalesce(revoked,clock_timestamp()) WHERE id=$1", id)
-		if err == nil && tag.RowsAffected() == 0 {
-			return ErrMissing
+		tag, err := s.Exec(ctx, "UPDATE flow.keys SET revoked=clock_timestamp() WHERE id=$1 AND revoked IS NULL", id)
+		if err != nil {
+			return err
 		}
-		return err
+		if tag.RowsAffected() == 0 {
+			var exists bool
+			if err = s.QueryRow(ctx, "SELECT EXISTS(SELECT FROM flow.keys WHERE id=$1)", id).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return ErrMissing
+			}
+			return nil
+		}
+		return s.audit(ctx, "key.revoked", id, "", nil)
 	})
 }

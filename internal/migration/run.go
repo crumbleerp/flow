@@ -29,7 +29,10 @@ var events string
 //go:embed identity.sql
 var identity string
 
-const Version = 5
+//go:embed audit.sql
+var audit string
+
+const Version = 6
 
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
@@ -72,7 +75,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -94,6 +97,9 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 				plan = append(plan, strings.TrimSpace(identity))
 			} else if err := dependencies(ctx, tx, d); err != nil {
 				return err
+			}
+			if version < 6 {
+				plan = append(plan, strings.TrimSpace(audit))
 			}
 			var saved []byte
 			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {

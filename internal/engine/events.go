@@ -51,8 +51,8 @@ func readEvents(ctx context.Context, db reader, f event.Filter, after event.Curs
 		match = "starts_with(o.event,$3)"
 		name = strings.TrimSuffix(name, "*")
 	}
-	rows, err := db.Query(ctx, `SELECT o.id::text,o.cursor,o.event,h.id::text,o.ordinal,h.record::text,
- h.version,h.actor,h.created,coalesce(o.board,''),coalesce(o.stage,''),
+	rows, err := db.Query(ctx, `SELECT o.id::text,o.cursor,o.event,h.id::text,o.ordinal,coalesce(h.record::text,''),
+ coalesce(h.version,0),h.actor,h.created,coalesce(o.board,''),coalesce(o.stage,''),
  coalesce(o.placement::text,''),coalesce(o.visit::text,''),o.payload
  FROM flow.outbox o JOIN flow.history h ON h.id=o.operation
  WHERE o.cursor>$1 AND `+match+`

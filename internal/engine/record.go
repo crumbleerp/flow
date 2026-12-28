@@ -190,9 +190,13 @@ func (s session) log(ctx context.Context, r Record, changes any, events ...strin
 	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
 		return err
 	}
+	return s.publish(ctx, op, changes, r.Fields)
+}
+
+func (s session) publish(ctx context.Context, op ID, changes any, fields Fields) error {
 	var after Fields
 	if s.run.before != nil {
-		after = r.Fields
+		after = fields
 	}
 	// Diff the final stored values before reserving a contiguous cursor range.
 	// A sequence alone allows a later cursor to commit first.

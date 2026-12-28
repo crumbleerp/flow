@@ -130,7 +130,7 @@ business processing use the Go handler API.
 ## Identities and keys
 
 Apply [the access example](../examples/sales/access.yaml) with database
-revision 5. The CLI is a trusted server tool. Anyone with the database
+revision 6. The CLI is a trusted server tool. Anyone with the database
 connection string can operate as the host. Keep it out of client applications.
 FLOW_API_KEY selects a scoped handle when set. Empty or invalid values do
 not fall back to host privileges. Migration commands require it to be unset.

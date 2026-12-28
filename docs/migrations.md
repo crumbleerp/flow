@@ -84,3 +84,9 @@ digests. It creates no user or default secret. Existing databases keep their
 configuration and history. Planning and applying check for roles referenced by
 identities or active keys and service profiles referenced by active issuers.
 Clear assignments and revoke dependent keys before removing those definitions.
+
+## Engine revision 6
+
+The history target is now exactly one record, credential or identity. Existing
+record operations retain their versions. Access events have no record version.
+Upgrade before starting consumers. Previous key operations are not backfilled.

@@ -99,3 +99,43 @@ func TestIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKeyAudit(t *testing.T) {
+	a, _ := access(t)
+	ctx := t.Context()
+	login, err := a.Login(ctx, flow.Login{External: "private", Assign: []string{"manager"}, Profile: flow.Fields{"name": "secret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := a.WithKey(login.Secret)
+	events, err := u.Events(ctx, flow.Filter{Name: "*"}, 0, 10)
+	if err != nil || len(events) != 0 {
+		t.Fatal(events, err)
+	}
+	if err = a.Grant(ctx, login.Key.Subject, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Rotate(ctx, login.Key.ID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = a.Revoke(ctx, login.Key.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err = a.Events(ctx, flow.Filter{Name: "*"}, 0, 10)
+	if err != nil || len(events) != 5 {
+		t.Fatal(events, err)
+	}
+	for i, name := range []string{"key.created", "identity.granted", "identity.granted", "key.rotated", "key.revoked"} {
+		e := events[i]
+		if e.Name != name || e.Record != "" || e.Version != 0 {
+			t.Fatal(e)
+		}
+		for k := range e.Payload {
+			if k != "key" && k != "subject" && k != "roles" {
+				t.Fatal(k)
+			}
+		}
+	}
+}

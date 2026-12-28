@@ -112,16 +112,18 @@ func (a *App) Login(ctx context.Context, in Login) (Credential, error) {
 		if err != nil {
 			return err
 		}
+		assigned := false
 		for _, r := range in.Assign {
 			_, known := s.def.Roles[r]
 			if !known && r != "admin" || issuer.ID != "" && !issuer.Assign || !permitted(r) {
 				return ErrDenied
 			}
 			if !slices.Contains(roles, r) {
+				assigned = true
 				roles = append(roles, r)
 			}
 		}
-		if len(in.Assign) > 0 {
+		if assigned {
 			if _, err = s.Exec(ctx, "UPDATE flow.identities SET roles=$2 WHERE id=$1", id, roles); err != nil {
 				return err
 			}
@@ -143,7 +145,13 @@ func (a *App) Login(ctx context.Context, in Login) (Credential, error) {
 		}
 		expires := s.now.Add(ttl)
 		out, err = s.issue(ctx, Key{Name: "session", Service: issuer.Service, Subject: id, Roles: scope, Expires: &expires}, issuer.ID)
-		return err
+		if err != nil || !assigned {
+			return err
+		}
+		if issuer.ID != "" {
+			s.actor = string(issuer.ID)
+		}
+		return s.audit(ctx, "identity.granted", "", id, roles)
 	})
 	if err != nil {
 		return Credential{}, err
@@ -162,10 +170,13 @@ func (a *App) Grant(ctx context.Context, id ID, roles []string) error {
 			roles = []string{}
 		}
 		tag, err := s.Exec(ctx, "UPDATE flow.identities SET roles=$2 WHERE id=$1", id, roles)
-		if err == nil && tag.RowsAffected() == 0 {
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
 			return ErrMissing
 		}
-		return err
+		return s.audit(ctx, "identity.granted", "", id, roles)
 	})
 }
 
