@@ -77,3 +77,57 @@ func TestHTTP(t *testing.T) {
 	}
 	call(key.Secret, "{revision}", 401)
 }
+
+func TestPortalCompletion(t *testing.T) {
+	host, c := setup(t)
+	ctx := t.Context()
+	d, err := config.Load("../../examples/sales/access.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contracts, err := config.Load("../../examples/workflow/contracts.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Schemas["contract"] = contracts.Schemas["contract"]
+	for id, b := range contracts.Boards {
+		d.Boards[id] = b
+	}
+	d.Roles["team"] = schema.Role{Boards: map[string]schema.Grant{
+		"contracts": {Allow: []string{"view"}}, "finance": {Allow: []string{"view", "move"}},
+	}}
+	if _, err = migration.Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	board := host.Records("contracts")
+	r, err := board.Create(ctx, engine.Create{Fields: engine.Fields{"title": "A", "amount": 15}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = board.Move(ctx, r.ID, engine.Move{Stage: "review", Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	token := login(t, host, "team")
+	call := func(q string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		New(host).ServeHTTP(w, request(t, token, q))
+		if w.Code != 200 || strings.Contains(w.Body.String(), "errors") {
+			t.Fatal(w.Body.String())
+		}
+		return w.Body.String()
+	}
+	q := `{list_contracts{review{branches{board outcome}}}}`
+	if msg := call(q); strings.Contains(msg, "legal") || !strings.Contains(msg, "finance") {
+		t.Fatal(msg)
+	}
+	if msg := call(`mutation{move_finance(id:"` + string(r.ID) + `",version:2,stage:verified){stage version}}`); !strings.Contains(msg, "verified") {
+		t.Fatal(msg)
+	}
+	if msg := call(q); !strings.Contains(msg, "verified") {
+		t.Fatal(msg)
+	}
+	if msg := call("{list_finance{id}}"); !strings.Contains(msg, `"list_finance":[]`) {
+		t.Fatal(msg)
+	}
+}

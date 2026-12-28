@@ -116,6 +116,9 @@ func newBoard(app *engine.App, id string, b engine.Board) board {
 		"placement": prop("placement", required(g.IDType), "Active placement UUID for ordering."),
 		"position":  prop("position", required(g.StringType), "Exact decimal position within the stage."),
 	}
+	if b.Portals {
+		row["review"] = prop("review", reviewType, "Current portal visit and visible branches.")
+	}
 	if len(attrs) > 0 {
 		row["fields"] = prop("fields", &g.ObjectType{Name: "Fields_" + id, Fields: attrs}, "Readable "+b.Schema+" values.")
 	}
@@ -129,7 +132,7 @@ func row(rec engine.Record) object {
 	for k, v := range rec.Fields {
 		data[k] = output(v)
 	}
-	return object{"id": string(rec.ID), "version": rec.Version, "placement": string(p.ID), "stage": p.Stage, "position": p.Position, "fields": data}
+	return object{"review": review(p.Review), "id": string(rec.ID), "version": rec.Version, "placement": string(p.ID), "stage": p.Stage, "position": p.Position, "fields": data}
 }
 
 func build(app *engine.App, cat engine.Catalog) (*g.Schema, error) {

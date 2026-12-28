@@ -175,3 +175,7 @@ write. The ordinary host-level Get and Edit retain their cross-board behavior.
 and the map of potentially visible Boards. Each board contains its Schema key,
 ordered Stages, allowed Actions and View, Create and Edit field maps. These are
 upper bounds for introspection. Row predicates run again on the actual data.
+
+Catalog boards also report Portals, true when any stage opens a portal.
+A scoped move completing a portal returns the final placement of that run
+even though active reads no longer include it. Row permissions still apply.

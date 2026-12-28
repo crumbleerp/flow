@@ -18,6 +18,7 @@ type Catalog struct {
 type Board struct {
 	Schema             string
 	Stages             []string
+	Portals            bool
 	Actions            map[string]bool
 	View, Create, Edit map[string]schema.Field
 }
@@ -30,6 +31,7 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 			b := Board{Schema: spec.Schema, Actions: map[string]bool{}, View: map[string]schema.Field{}, Create: map[string]schema.Field{}, Edit: map[string]schema.Field{}}
 			for _, stage := range spec.Stages {
 				b.Stages = append(b.Stages, stage.ID)
+				b.Portals = b.Portals || stage.Portals != nil
 			}
 			rules := s.access[id]
 			if out.Admin {

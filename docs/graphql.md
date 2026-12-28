@@ -161,3 +161,14 @@ curl -sSN http://127.0.0.1:8080/graphql \
 Create a sales lead from another terminal. The stream shows the committed
 events. Stop curl and unset token when finished. The manager predicate hides
 leads with amount greater than or equal to 1000.
+
+## Portal reviews
+
+Boards with portal stages expose review. It is null without a current visit.
+Select id, wait, waiting, completed and branches { board placement outcome
+reused }. The group reports its actual wait state even when some branches
+are hidden. Each branch requires view access on the target board. A move
+that completes a portal returns that run's final placement and stage.
+Subsequent active lists exclude the completed placement. For example, in
+[contracts](../examples/workflow/contracts.yaml) a move_finance to verified
+sets the outcome on the parent review and removes the task from list_finance.
