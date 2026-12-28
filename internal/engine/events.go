@@ -57,7 +57,8 @@ func readEvents(ctx context.Context, db reader, f event.Filter, after event.Curs
  AND ($5='' OR o.board=$5) AND ($6='' OR o.stage=$6)
  AND ($7='' OR o.placement=nullif($7,'')::uuid)
  AND ($8='' OR o.visit=nullif($8,'')::uuid)
- ORDER BY o.cursor LIMIT $2`, after, limit, name, string(f.Record), f.Board, f.Stage, string(f.Placement), string(f.Visit))
+ AND ($9='' OR (o.event='field.changed' AND o.payload->>'field'=$9))
+ ORDER BY o.cursor LIMIT $2`, after, limit, name, string(f.Record), f.Board, f.Stage, string(f.Placement), string(f.Visit), f.Field)
 	if err != nil {
 		return nil, err
 	}

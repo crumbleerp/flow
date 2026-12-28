@@ -29,6 +29,7 @@ type Event struct {
 }
 
 type Filter struct {
+	Field     string `json:"field,omitempty"`
 	Name      string `json:"name"`
 	Record    ID     `json:"record,omitempty"`
 	Board     string `json:"board,omitempty"`
@@ -48,9 +49,9 @@ func (f Filter) Validate() error {
 			return errors.New("expected a UUID in event filter")
 		}
 	}
-	for _, k := range []string{f.Board, f.Stage} {
+	for _, k := range []string{f.Board, f.Stage, f.Field} {
 		if k != "" && !key.MatchString(k) {
-			return errors.New("expected a board or stage key in event filter")
+			return errors.New("expected a board, stage or field key in event filter")
 		}
 	}
 

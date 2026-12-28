@@ -14,6 +14,7 @@ import (
 var ErrWaiting = errors.New("waiting for portal completion")
 
 type portalRun struct {
+	before Fields
 	moves  []automatic
 	events []emission
 	steps  []Fields

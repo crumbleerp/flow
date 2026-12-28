@@ -91,3 +91,25 @@ func TestEventCommitOrder(t *testing.T) {
 		t.Fatal(all, err)
 	}
 }
+
+func TestFieldEvents(t *testing.T) {
+	app, _ := setup(t)
+	ctx := t.Context()
+	r, err := app.Records("sales").Create(ctx, flow.Create{Fields: flow.Fields{"name": "A", "email": "a@example.org"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = app.Edit(ctx, r.ID, flow.Edit{Version: r.Version, Fields: flow.Fields{"verified": false, "email": nil, "amount": 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	move(t, app, r, "sales", "processing")
+	all, err := app.Events(ctx, flow.Filter{Name: "field.*"}, 0, 100)
+	if err != nil || len(all) != 3 || all[0].Payload["field"] != "amount" || all[1].Payload["before"] != "a@example.org" || all[1].Payload["after"] != nil {
+		t.Fatal(all, err)
+	}
+	one, err := app.Events(ctx, flow.Filter{Name: "*", Field: "status", Record: r.ID}, 0, 100)
+	if err != nil || len(one) != 1 || one[0].Payload["before"] != "pending" || one[0].Payload["after"] != "processing" {
+		t.Fatal(one, err)
+	}
+}

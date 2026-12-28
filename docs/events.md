@@ -32,11 +32,12 @@ together. Omitted filters match any value. Legacy events lack placement context.
 | Actor, Created | PostgreSQL role and transaction timestamp. Use Cursor for ordering. |
 | Board, Stage, Placement | Optional board and stage keys and placement UUID at emission. |
 | Visit | Optional portal group UUID for opening, reuse and completion events. |
-| Payload | Operation change object shared by its events. May contain fields, before/after values and nested portal activity. Numbers decode as json.Number. |
+| Payload | Operation change object, except for field.changed below. May contain fields, before/after values and nested portal activity. Numbers decode as json.Number. |
 
 ## Current catalog
 
 - record.created, record.updated, record.archived, record.restored, record.deleted
+- field.changed
 - placement.created, placement.moved, placement.reordered, placement.completed
 - stage.exited, stage.entered
 - portal.opened, portal.reused, portal.completed
@@ -47,6 +48,24 @@ use the old location. Movement, entry and entry effects use the destination.
 Opening identifies the child board. Group completion identifies the parent.
 A rejected command or unchanged reorder emits nothing. The stream retains
 events indefinitely. There is no automatic retention or public endpoint yet.
+
+## Shared field changes
+
+Use `flow.Filter{Name: "field.changed", Field: "status"}` to follow a single
+shared field. Field is an optional string key. Empty matches all fields.
+An invalid key fails validation. The filter excludes other event types.
+Field changes belong to the record and have no board, stage or placement.
+
+Each command on an existing record emits one event per changed top-level
+field, sorted by key after all other events. The payload contains the key
+and its values before and after the entire command, including automated moves.
+
+~~~json
+{"field":"status","before":"pending","after":"processing"}
+~~~
+
+Missing values appear as null. Assigning the same value or reverting a change
+within the command emits no field event. Initial fields belong to record.created.
 
 ## Live handlers
 

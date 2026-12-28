@@ -98,7 +98,9 @@ func (s session) lock(ctx context.Context, id ID, version int64) (Record, error)
 	if current != version {
 		return Record{}, ErrConflict
 	}
-	return s.get(ctx, id)
+	rec, err := s.get(ctx, id)
+	s.run.before = rec.Fields
+	return rec, err
 }
 
 func (s session) bump(ctx context.Context, id ID) (Record, error) {

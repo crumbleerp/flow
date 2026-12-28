@@ -173,16 +173,28 @@ func (s session) log(ctx context.Context, r Record, changes any, events ...strin
 	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
 		return err
 	}
-	// Serialize only the final allocation and insert. A sequence alone allows
-	// a later cursor to commit first, causing consumers to skip earlier events.
-	_, err := s.Exec(ctx, `WITH batch AS (
- UPDATE flow.stream SET cursor=cursor+jsonb_array_length($3::jsonb)
- RETURNING cursor-jsonb_array_length($3::jsonb) AS base
+	var after Fields
+	if s.run.before != nil {
+		after = r.Fields
+	}
+	// Diff the final stored values before reserving a contiguous cursor range.
+	// A sequence alone allows a later cursor to commit first.
+	_, err := s.Exec(ctx, `WITH fields AS (
+ SELECT coalesce(jsonb_agg(jsonb_build_object('name','field.changed','payload',
+ jsonb_build_object('field',key,'before',$4::jsonb->key,'after',$5::jsonb->key))
+ ORDER BY key COLLATE "C"),'[]'::jsonb) AS items
+ FROM jsonb_object_keys(coalesce($4::jsonb,'{}') || coalesce($5::jsonb,'{}')) AS keys(key)
+ WHERE $4::jsonb->key IS DISTINCT FROM $5::jsonb->key
+ ), events AS (
+ SELECT $3::jsonb || items AS items FROM fields
+ ), batch AS (
+ UPDATE flow.stream SET cursor=cursor+jsonb_array_length(events.items) FROM events
+ RETURNING cursor-jsonb_array_length(events.items) AS base,events.items
  )
  INSERT INTO flow.outbox(operation,ordinal,event,payload,cursor,board,stage,placement,visit)
- SELECT $1,n,item->>'name',$2,batch.base+n,item->>'board',item->>'stage',
+ SELECT $1,n,item->>'name',coalesce(item->'payload',$2::jsonb),batch.base+n,item->>'board',item->>'stage',
  (item->>'placement')::uuid,(item->>'visit')::uuid
- FROM batch,jsonb_array_elements($3::jsonb) WITH ORDINALITY AS e(item,n)`, op, changes, s.run.events)
+ FROM batch,jsonb_array_elements(batch.items) WITH ORDINALITY AS e(item,n)`, op, changes, s.run.events, s.run.before, after)
 	if err != nil {
 		return err
 	}

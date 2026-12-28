@@ -11,11 +11,12 @@ import (
 
 func events() *cobra.Command {
 	group := &cobra.Command{Use: "events", Short: "Replay and follow committed workflow events"}
-	var name, board, stage, record, placement, visit, consumer string
+	var name, board, stage, record, placement, visit, consumer, field string
 	var after int64
 	var limit int
 	flags := group.PersistentFlags()
 	flags.StringVar(&name, "name", "*", "event name, prefix.* or *")
+	flags.StringVar(&field, "field", "", "shared field key for field.changed")
 	flags.StringVar(&board, "board", "", "board key")
 	flags.StringVar(&stage, "stage", "", "stage key")
 	flags.StringVar(&record, "record", "", "record UUID")
@@ -23,7 +24,7 @@ func events() *cobra.Command {
 	flags.StringVar(&visit, "visit", "", "portal visit UUID")
 	flags.Int64Var(&after, "after", 0, "exclusive cursor (list: beginning, watch: current tail)")
 	filter := func() flow.Filter {
-		return flow.Filter{Name: name, Board: board, Stage: stage, Record: flow.ID(record), Placement: flow.ID(placement), Visit: flow.ID(visit)}
+		return flow.Filter{Name: name, Field: field, Board: board, Stage: stage, Record: flow.ID(record), Placement: flow.ID(placement), Visit: flow.ID(visit)}
 	}
 	list := &cobra.Command{Use: "list", Short: "Print one page of events as JSON", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if limit < 1 || limit > 1000 {

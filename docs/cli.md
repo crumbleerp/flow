@@ -102,6 +102,7 @@ are optional. See [query limits](records.md#query-builder).
 
 ~~~sh
 flow events list --name 'stage.*' --board sales --after 0 --limit 20
+flow events list --name field.changed --field status
 flow events watch --name 'contract.reviewed'
 flow events watch --name 'stage.entered' --board sales --stage accepted \
   --consumer sales-export --after 0
@@ -113,6 +114,7 @@ fields and delivery semantics. Quote wildcards in the shell.
 | Flag | Type and default | Behavior |
 | --- | --- | --- |
 | --name | String, * | Exact dotted event name, prefix.* or all. |
+| --field | Optional key | Match field.changed for this shared field only. |
 | --board, --stage | Optional keys | Select a location at emission. |
 | --record, --placement, --visit | Optional UUIDs | Select a shared record, placement or portal group. |
 | --after | Nonnegative integer | Exclusive cursor. List defaults to zero. Watch defaults to the current tail. Explicit zero replays before following. |
