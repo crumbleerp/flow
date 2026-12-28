@@ -5,6 +5,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 
 | Start here | What you can learn |
 | --- | --- |
+| [CLI](cli.md) | Build, validate, plan and apply |
 | [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
 | [Migrations](migrations.md) | PostgreSQL layout, locking, additive changes and integration tests |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |

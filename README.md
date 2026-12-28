@@ -5,12 +5,49 @@
 <h1 align="center">Flow</h1>
 
 <p align="center">
-  Define workflows in YAML. Work with them through GraphQL, embedded Go or the CLI.
+  A YAML-driven headless workflow engine for Go and PostgreSQL.
 </p>
 
-> [!NOTE]
-> Flow is in the design stage. This repository contains the specification and brand assets.
-> The engine and client packages are not yet available.
+<p align="center">
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="examples/sales">Example</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="LICENSE">Apache-2.0</a>
+</p>
+
+## Try Flow
+
+The first milestone compiles YAML and applies additive PostgreSQL migrations.
+Record operations, portal execution, GraphQL and SDKs are planned.
+
+With Go 1.26.3 or later, validate the included sales workflow offline.
+
+~~~sh
+go run ./cmd/flow validate -c examples/sales/flow.yaml
+~~~
+
+The [board](examples/sales/flow.yaml) references a [lead schema](examples/sales/schemas/lead.yaml).
+Its processing stage declares two destinations and a shared status change.
+
+~~~yaml
+- id: processing
+  from: [queue]
+  to: [accepted, rejected]
+  when:
+    enter:
+      set: {status: processing}
+~~~
+
+To preview the database layout, set `FLOW_DATABASE_URL` for a dedicated
+PostgreSQL 18 database and run the [CLI](docs/cli.md).
+
+~~~sh
+go run ./cmd/flow migrate plan -c examples/sales/flow.yaml
+go run ./cmd/flow migrate apply -c examples/sales/flow.yaml
+~~~
+
+Read the [YAML reference](docs/configuration.md) and
+[migration limits](docs/migrations.md) before applying changes.
 
 ## One record, multiple workflows
 
