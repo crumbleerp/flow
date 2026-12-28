@@ -1,0 +1,30 @@
+schemas:
+  task:
+    fields:
+      attempts: {type: number, default: 0, min: 0}
+      tags: {type: array, items: string, default: []}
+      owner: {type: string}
+      started: {type: datetime}
+      source: {type: string}
+boards:
+  tasks:
+    schema: task
+    stages:
+      - id: queue
+        entry: {create: true}
+        initial: true
+        to: next
+        when:
+          enter:
+            set: {owner: $actor}
+            append: {tags: waiting}
+          exit:
+            remove: {tags: waiting}
+            unset: [owner]
+      - id: processing
+        when:
+          enter:
+            set: {started: $now, source: $from.stage}
+            increment: {record.attempts: 1}
+            append: {tags: reviewed}
+            emit: [task.started]

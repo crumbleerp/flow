@@ -2,7 +2,7 @@ package schema
 
 import (
 	"fmt"
-	"maps"
+
 	"slices"
 
 	"github.com/crumbleerp/flow/expression"
@@ -23,8 +23,10 @@ type Stage struct {
 	When    When
 }
 type Entry struct{ Create, Attach, Portal bool }
-type When struct{ Enter Effects }
-type Effects struct{ Set map[string]any }
+type When struct {
+	Enter Effects
+	Exit  *Effects `json:",omitempty"`
+}
 
 func (b Board) validate(p string, all map[string]Schema) error {
 	s, ok := all[b.Schema]
@@ -53,11 +55,12 @@ func (b Board) validate(p string, all map[string]Schema) error {
 				return invalid(path+".guard", err.Error())
 			}
 		}
-		set := stage.When.Enter.Set
-		for _, key := range slices.Sorted(maps.Keys(set)) {
-			field, ok := s.Fields[key]
-			if !ok || !field.accepts(set[key]) {
-				return invalid(path+".when.enter.set."+key, "unknown field or incompatible literal")
+		if err := stage.When.Enter.validate(path+".when.enter", s, !stage.Entry.Create && !stage.Entry.Attach && !stage.Entry.Portal); err != nil {
+			return err
+		}
+		if stage.When.Exit != nil {
+			if err := stage.When.Exit.validate(path+".when.exit", s, true); err != nil {
+				return err
 			}
 		}
 	}

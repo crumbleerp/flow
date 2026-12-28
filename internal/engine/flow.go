@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/crumbleerp/flow/schema"
 	"github.com/jackc/pgx/v5"
@@ -63,6 +64,7 @@ type session struct {
 	pgx.Tx
 	def   schema.Definition
 	actor string
+	now   time.Time
 }
 
 func (a *App) run(ctx context.Context, fn func(session) error) error {
@@ -73,7 +75,8 @@ func (a *App) run(ctx context.Context, fn func(session) error) error {
 		}
 		var raw []byte
 		var actor string
-		err := tx.QueryRow(ctx, "SELECT definition,current_user FROM flow.revisions WHERE (SELECT max(version) FROM flow.migrations)=2 ORDER BY revision DESC LIMIT 1").Scan(&raw, &actor)
+		var now time.Time
+		err := tx.QueryRow(ctx, "SELECT definition,current_user,now() FROM flow.revisions WHERE (SELECT max(version) FROM flow.migrations)=2 ORDER BY revision DESC LIMIT 1").Scan(&raw, &actor, &now)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMigration
 		}
@@ -84,7 +87,7 @@ func (a *App) run(ctx context.Context, fn func(session) error) error {
 		if err := decode(raw, &d); err != nil {
 			return err
 		}
-		return fn(session{tx, d, actor})
+		return fn(session{tx, d, actor, now})
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

@@ -14,6 +14,10 @@ func (s Schema) Prepare(input, effects map[string]any) (map[string]any, error) {
 		return nil, err
 	}
 	for k, v := range effects {
+		if v == nil && !s.Fields[k].Required {
+			delete(fields, k)
+			continue
+		}
 		if !s.Fields[k].accepts(v) {
 			return nil, invalid("fields."+k, "invalid entry effect")
 		}

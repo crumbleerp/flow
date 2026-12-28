@@ -73,7 +73,7 @@ order. The future engine must check both ends of each move.
 | `…from` | List or free, unrestricted if absent | Empty list blocks ordinary incoming moves. |
 | `…to` | List, free, next or previous, no exits if absent | Neighbors must exist. Free expands to all other stages. Reject self, unknown or repeated names. |
 | `…guard` | Optional boolean expression string, absent allows | Check record fields before entry effects. See [guards](expressions.md#stage-guards). |
-| `…when.enter.set` | Map, empty | Field names to compatible literal values. Reference literals, system values and expressions are outside this slice. |
+| `…when.enter`, `…when.exit` | Optional action blocks | See [actions](actions.md) for assignments and events. |
 
 Removing or renaming used definitions requires migration. See
 [storage decisions](foundation.md) for the safety policy.

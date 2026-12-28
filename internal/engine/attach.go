@@ -45,7 +45,11 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err = s.place(ctx, id, r.board, in.Stage); err != nil {
 			return err
 		}
-		if err = s.write(ctx, rec, entry.When.Enter.Set); err != nil {
+		patch, err := s.effects(ctx, rec, "", false, &entry.When.Enter)
+		if err != nil {
+			return err
+		}
+		if err = s.write(ctx, rec, patch); err != nil {
 			return err
 		}
 		result, err = s.bump(ctx, id)
@@ -53,7 +57,7 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 			return err
 		}
 		p, _ := placement(result, r.board)
-		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": entry.When.Enter.Set}, "placement.created", "stage.entered")
+		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch}, append([]string{"placement.created", "stage.entered"}, entry.When.Enter.Emit...)...)
 	})
 	if err != nil {
 		return Record{}, err

@@ -75,8 +75,16 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
 				return err
 			}
-			values = to.When.Enter.Set
-			events = []string{"stage.exited", "placement.moved", "stage.entered"}
+			values, err = s.effects(ctx, current, p.Stage, false, from.When.Exit, &to.When.Enter)
+			if err != nil {
+				return err
+			}
+			events = []string{"stage.exited"}
+			if from.When.Exit != nil {
+				events = append(events, from.When.Exit.Emit...)
+			}
+			events = append(events, "placement.moved", "stage.entered")
+			events = append(events, to.When.Enter.Emit...)
 		}
 		rank, unchanged, err := s.rank(ctx, p, target, input.Position)
 		if err != nil {

@@ -33,11 +33,19 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if !stage.Entry.Create {
 			return ErrEntry
 		}
-		fields, err := s.def.Schemas[b.Schema].Prepare(input.Fields, stage.When.Enter.Set)
-		if err != nil {
+		spec := s.def.Schemas[b.Schema]
+		if err := spec.Check(input.Fields, false); err != nil {
 			return err
 		}
 		if err := s.guard(b.Schema, stage, input.Fields, true); err != nil {
+			return err
+		}
+		patch, err := s.effects(ctx, Record{Schema: b.Schema, Fields: input.Fields}, "", true, &stage.When.Enter)
+		if err != nil {
+			return err
+		}
+		fields, err := spec.Prepare(input.Fields, patch)
+		if err != nil {
 			return err
 		}
 		var id ID
@@ -64,7 +72,7 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err != nil {
 			return err
 		}
-		return s.log(ctx, result, result, "record.created", "placement.created", "stage.entered")
+		return s.log(ctx, result, result, append([]string{"record.created", "placement.created", "stage.entered"}, stage.When.Enter.Emit...)...)
 	})
 	if err != nil {
 		return Record{}, err
