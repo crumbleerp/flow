@@ -63,6 +63,9 @@ func (a *App) transition(ctx context.Context, id ID, version int64, event string
 			}
 		}
 		if event == "deleted" {
+			if err := s.detach(ctx, id); err != nil {
+				return err
+			}
 			if _, err := s.Exec(ctx, "UPDATE flow.placements SET completed=now() WHERE record=$1 AND completed IS NULL", id); err != nil {
 				return err
 			}

@@ -12,6 +12,7 @@ type ID string
 type Cursor int64
 
 type Event struct {
+	Relation  ID             `json:"relation,omitempty"`
 	ID        ID             `json:"id"`
 	Cursor    Cursor         `json:"cursor"`
 	Name      string         `json:"name"`

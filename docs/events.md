@@ -144,3 +144,12 @@ database role for host operations. No secret, digest, external subject or
 profile is included. Repeated revocation is idempotent. Expiry is evaluated
 on use and has no timer event. A login that adds roles explicitly emits both key.created and
 identity.granted in one transaction.
+
+## Relations
+
+Each link emits relation.created once. Unlink and terminal record deletion
+emit relation.deleted once per retired edge. Event.Relation holds the UUID,
+Record is the canonical source, Version is zero. Filtering by record matches
+either endpoint. The payload contains id, kind, source and target. Restricted
+sessions must currently have view and events together on each endpoint.
+Archived and deleted endpoints hide these events from restricted sessions.

@@ -37,6 +37,18 @@ func (s session) visibleEvent(ctx context.Context, e *event.Event) (bool, error)
 	if e.Record == "" {
 		return false, nil
 	}
+	if e.Relation != "" {
+		target, _ := e.Payload["target"].(string)
+		for _, id := range []ID{e.Record, ID(target)} {
+			if _, err := s.endpoint(ctx, id, "events"); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrMissing) || errors.Is(err, ErrDenied) {
+					return false, nil
+				}
+				return false, err
+			}
+		}
+		return true, nil
+	}
 	rec, err := s.get(ctx, e.Record)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

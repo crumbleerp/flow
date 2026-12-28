@@ -229,3 +229,7 @@ name of a lead worth 1000 through reader but cannot see its amount or edit it.
   direct access to another placement.
 - Archive, restore and delete affect all placements. Only admin or the database
   host can perform these operations. Credential administration is host-only.
+
+The link action authorizes [relation changes](relations.md#access-and-lifecycle)
+on a visible record. Check it independently at both endpoints. A board wildcard
+includes link. The edit action alone cannot modify relationships.

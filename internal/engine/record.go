@@ -12,6 +12,7 @@ import (
 )
 
 type Create struct {
+	Parent ID
 	Stage  string
 	Fields Fields
 }
@@ -87,8 +88,20 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err = s.access.write(r.board, "create", nil, result.Fields, input.Fields); err != nil {
 			return err
 		}
+		var parent Relation
+		if input.Parent != "" {
+			parent, err = s.link(ctx, id, "parent", input.Parent)
+			if err != nil {
+				return err
+			}
+		}
 		if err = s.log(ctx, result, result); err != nil {
 			return err
+		}
+		if parent.ID != "" {
+			if err = s.logRelation(ctx, parent, "relation.created"); err != nil {
+				return err
+			}
 		}
 		result, err = r.project(s.access, result)
 		return err
@@ -159,7 +172,7 @@ func (a *App) Get(ctx context.Context, id ID) (Record, error) {
 
 func (s session) get(ctx context.Context, id ID) (Record, error) {
 	rec := Record{ID: id}
-	err := s.QueryRow(ctx, "SELECT schema,version FROM flow.records WHERE id=$1 AND archived IS NULL AND deleted IS NULL FOR SHARE", id).Scan(&rec.Schema, &rec.Version)
+	err := s.QueryRow(ctx, "SELECT id::text,schema,version FROM flow.records WHERE id=$1 AND archived IS NULL AND deleted IS NULL FOR SHARE", id).Scan(&rec.ID, &rec.Schema, &rec.Version)
 	if err != nil {
 		return rec, err
 	}

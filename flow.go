@@ -37,6 +37,8 @@ type (
 	ID        = engine.ID
 	Fields    = engine.Fields
 	Record    = engine.Record
+	Relation  = engine.Relation
+	Links     = engine.Links
 	Placement = engine.Placement
 	Position  = engine.Position
 	State     = engine.State
@@ -49,6 +51,9 @@ type (
 )
 
 var (
+	ErrRelation       = engine.ErrRelation
+	ErrCardinality    = engine.ErrCardinality
+	ErrCycle          = engine.ErrCycle
 	ErrDenied         = engine.ErrDenied
 	ErrKey            = engine.ErrKey
 	ErrConsumerBusy   = engine.ErrConsumerBusy
