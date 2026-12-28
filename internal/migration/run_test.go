@@ -36,15 +36,20 @@ func TestPostgres(t *testing.T) {
 	}
 	check("SELECT to_regnamespace('flow') IS NULL")
 	other := connect()
+	third := connect()
+	defer third.Close(ctx)
 	defer other.Close(ctx)
 	var group sync.WaitGroup
-	for _, conn := range []*pgx.Conn{c, other} {
+	ready := make(chan struct{})
+	for _, conn := range []*pgx.Conn{c, other, third} {
 		group.Go(func() {
+			<-ready
 			if _, err := Run(ctx, conn, d, true); err != nil {
 				t.Error(err)
 			}
 		})
 	}
+	close(ready)
 	group.Wait()
 	if len(run(true)) != 0 {
 		t.Fatal("expected no changes")

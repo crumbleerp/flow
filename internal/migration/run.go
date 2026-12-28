@@ -50,16 +50,14 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 		if _, err := tx.Exec(ctx, "SET LOCAL standard_conforming_strings = on"); err != nil {
 			return err
 		}
-		var installed bool
-		if err := tx.QueryRow(ctx, "SELECT to_regnamespace('flow') IS NOT NULL").Scan(&installed); err != nil {
+		var installed, busy bool
+		if err := tx.QueryRow(ctx, `SELECT
+  EXISTS(SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname='flow'),
+  EXISTS(SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname='data')`).Scan(&installed, &busy); err != nil {
 			return err
 		}
 		var old schema.Definition
 		if !installed {
-			var busy bool
-			if err := tx.QueryRow(ctx, "SELECT to_regnamespace('data') IS NOT NULL").Scan(&busy); err != nil {
-				return err
-			}
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
