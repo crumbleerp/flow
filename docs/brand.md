@@ -22,3 +22,9 @@ with #2B2B3B. Use the standalone symbol for compact placements.
 The caption, panel headings and attribution use Google Sans. Code uses Google
 Sans Code. Keep the approved Unbounded mark and the white Crumble / xlsft
 attribution in the lower left when updating the illustration.
+
+Render the backdrop with the GLSL from Clarity's BackgroundGlow.vue. The
+current still uses a 2240 × 1560 viewport at 92 seconds, cropped at (100, 440)
+and color matched to the Clarity header. Use the original made_by.svg at
+(48, 593). The front panel begins at (270, 227) and ends at x = 1730.
+The rear panels begin at y = 122 and y = 121. Keep code outside the credit.
