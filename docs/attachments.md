@@ -88,3 +88,14 @@ a proposed `ATTACHMENTS_DISABLED` error without saving a partial message.
 If storage is later removed, preserve metadata and render media unavailable.
 Upload size limits, accepted formats, retention and moderation permissions
 remain open.
+
+## S3 transport
+
+The adapter signs a PUT for ten minutes with the exact Content-Length
+and Content-Type. Send raw bytes. The server reads the first 512 bytes,
+checks the returned length and type and uses an ETag-conditional server-side
+copy into a private ready key. Reusing the PUT link can only affect staging.
+GET URLs expire in five minutes and request attachment disposition. Keep
+the bucket private. Grant the backend GetObject, PutObject and DeleteObject
+on both pending/ and ready/ below the configured prefix. For browser uploads
+configure bucket CORS for the application origin, PUT and Content-Type.
