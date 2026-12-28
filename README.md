@@ -18,7 +18,7 @@
 ## Try Flow
 
 The first milestone compiles YAML and applies additive PostgreSQL migrations.
-[Embedded Go](docs/records.md) can create and read records. Portal execution, GraphQL and SDKs are planned.
+[Embedded Go](docs/records.md) supports record lifecycle, movement and manual order. Portal execution, GraphQL and SDKs are planned.
 
 With Go 1.26.3 or later, validate the included sales workflow offline.
 

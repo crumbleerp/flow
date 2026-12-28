@@ -111,3 +111,18 @@ CLI example with an optional email and a boolean flag
 ~~~sh
 flow records edit "$id" --version 2 --set email=null --set verified=false
 ~~~
+
+## Lifecycle
+
+Archive, Restore and Delete take (ctx, recordID, expectedVersion). Each
+returns State with ID, the new Version and Status (archived, active or deleted).
+Save the version returned by Archive to restore later. Stale requests fail
+with ErrConflict. Repeating archive or restoring an active record returns ErrState.
+
+Archive hides the record and reserves its placement positions. Hidden
+placements cannot serve as anchors. Restore checks the applied boards and
+stages and thaws the same placements without entry effects. Delete accepts
+active or archived records and closes their placements. Both soft states
+retain business values, unique keys and history. Deleted records are
+terminal. Reads and subsequent changes including restore return ErrMissing.
+Events are record.archived, record.restored and record.deleted respectively.

@@ -65,6 +65,24 @@ func records() *cobra.Command {
 	edit.Flags().Int64Var(&version, "version", 0, "expected record version (required)")
 	edit.Flags().StringArrayVar(&patch, "set", nil, "field=value, null clears an optional field")
 	group.AddCommand(create, get, read, shift, edit)
+	for _, op := range []struct {
+		name, help string
+		call       func(*flow.App, context.Context, flow.ID, int64) (flow.State, error)
+	}{
+		{"archive", "Hide a record and freeze its placements", (*flow.App).Archive},
+		{"restore", "Restore an archived record", (*flow.App).Restore},
+		{"delete", "Permanently soft-delete a record without recovery", (*flow.App).Delete},
+	} {
+		var expected int64
+		cmd := command(op.name+" ID", op.help, func(ctx context.Context, a *flow.App, arg string) (any, error) {
+			if expected < 1 {
+				return nil, errors.New("provide a positive --version")
+			}
+			return op.call(a, ctx, flow.ID(arg), expected)
+		})
+		cmd.Flags().Int64Var(&expected, "version", 0, "expected record version (required)")
+		group.AddCommand(cmd)
+	}
 	return group
 }
 

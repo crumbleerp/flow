@@ -218,3 +218,53 @@ func TestEdit(t *testing.T) {
 		t.Fatal("email retained")
 	}
 }
+
+func TestLifecycle(t *testing.T) {
+	app, c := setup(t)
+	ctx := t.Context()
+	sales := app.Records("sales")
+	r, err := sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": "B"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := app.Archive(ctx, r.ID, 1)
+	if err != nil || state.Version != 2 || state.Status != "archived" {
+		t.Fatal(state, err)
+	}
+	if _, err = app.Get(ctx, r.ID); !errors.Is(err, flow.ErrMissing) {
+		t.Fatal(err)
+	}
+	if rows, err := sales.List(ctx, flow.List{}); err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if _, err = sales.Move(ctx, other.ID, flow.Move{Version: 1, Position: flow.Position{Before: r.Placements[0].ID}}); !errors.Is(err, flow.ErrPosition) {
+		t.Fatal(err)
+	}
+	if _, err = app.Restore(ctx, r.ID, 1); !errors.Is(err, flow.ErrConflict) {
+		t.Fatal(err)
+	}
+	if _, err = app.Restore(ctx, r.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := app.Get(ctx, r.ID)
+	if err != nil || restored.Placements[0] != r.Placements[0] {
+		t.Fatal(restored, err)
+	}
+	if _, err = app.Delete(ctx, r.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = app.Restore(ctx, r.ID, 4); !errors.Is(err, flow.ErrMissing) {
+		t.Fatal(err)
+	}
+	if _, err = app.Get(ctx, r.ID); !errors.Is(err, flow.ErrMissing) {
+		t.Fatal(err)
+	}
+	var kept bool
+	if err = c.QueryRow(ctx, "SELECT completed IS NOT NULL FROM flow.placements p JOIN data.lead l ON l.id=p.record WHERE p.record=$1", r.ID).Scan(&kept); err != nil || !kept {
+		t.Fatal(kept, err)
+	}
+}

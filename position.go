@@ -33,10 +33,11 @@ func (s session) rank(ctx context.Context, p Placement, target string, pos Posit
 	before := pos.Before != "" || pos.Edge == "last"
 	// Exclude the moving placement. An open bound means insertion at an edge.
 	const sql = `WITH peers AS NOT MATERIALIZED (
-  SELECT id,position FROM flow.placements
+  SELECT id,position,record FROM flow.placements
   WHERE board=$1 AND stage=$2 AND completed IS NULL AND id<>$3
  ), pivot AS (
   SELECT position AS at FROM peers WHERE id=nullif($4,'')::uuid
+  AND EXISTS (SELECT FROM flow.records r WHERE r.id=peers.record AND r.archived IS NULL AND r.deleted IS NULL)
   UNION ALL SELECT NULL::numeric WHERE $4=''
  ), bounds AS (
   SELECT CASE WHEN $5 THEN (SELECT max(position) FROM peers WHERE at IS NULL OR position<at) ELSE at END AS lo,

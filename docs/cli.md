@@ -62,3 +62,14 @@ See [records](records.md) for input rules and transaction boundaries.
 Use `flow records edit "$id" --version 2 --set amount=0` to patch one or
 more fields. Each --set uses the creation syntax. JSON null clears an optional
 field. See [editing](records.md#editing-shared-fields).
+
+## Lifecycle
+
+~~~sh
+flow records archive "$id" --version 2
+flow records restore "$id" --version 3
+~~~
+
+Both commands return id, version and status. Use the returned version for the
+next command. The separate `flow records delete ID --version N` command is
+irreversible even though the data remains stored. See [lifecycle](records.md#lifecycle).
