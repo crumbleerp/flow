@@ -72,6 +72,11 @@ func (s session) effects(ctx context.Context, r Record, from string, creating bo
 				return nil, fmt.Errorf("remove requires an existing array for %s", key)
 			}
 			patch[key] = slices.DeleteFunc(slices.Clone(a), func(v any) bool {
+				if fields[key].Items == "datetime" {
+					x, err := time.Parse(time.RFC3339Nano, fmt.Sprint(v))
+					y, other := time.Parse(time.RFC3339Nano, fmt.Sprint(item))
+					return err == nil && other == nil && x.Round(time.Microsecond).Equal(y.Round(time.Microsecond))
+				}
 				if fields[key].Items != "number" {
 					return v == item
 				}

@@ -73,3 +73,19 @@ func TestEffectRollback(t *testing.T) {
 		t.Fatal(count, err)
 	}
 }
+
+func TestRemoveInstant(t *testing.T) {
+	app, _ := workflow(t, "actions", func(d schema.Definition) {
+		d.Schemas["task"].Fields["dates"] = schema.Field{Type: "array", Items: "datetime", Default: []any{"2025-01-01T00:00:00Z"}}
+		d.Boards["tasks"].Stages[0].When.Exit.Remove["record.dates"] = "2025-01-01T01:00:00+01:00"
+	})
+	tasks := app.Records("tasks")
+	r, err := tasks.Create(t.Context(), flow.Create{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := tasks.Move(t.Context(), r.ID, flow.Move{Version: 1, Stage: "processing"})
+	if err != nil || !reflect.DeepEqual(next.Fields["dates"], []any{}) {
+		t.Fatal(next, err)
+	}
+}
