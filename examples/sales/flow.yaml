@@ -1,0 +1,27 @@
+include: [schemas/*.yaml]
+
+boards:
+  sales:
+    schema: lead
+    stages:
+      - id: queue
+        initial: true
+        entry: {create: true}
+        from: []
+        to: next
+      - id: processing
+        from: [queue]
+        to: [accepted, rejected]
+        when:
+          enter:
+            set: {status: processing}
+      - id: accepted
+        from: [processing]
+        when:
+          enter:
+            set: {status: won}
+      - id: rejected
+        from: [processing]
+        when:
+          enter:
+            set: {status: lost}

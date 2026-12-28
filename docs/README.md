@@ -1,12 +1,11 @@
 # Flow documentation
 
-**Design stage.** These pages describe the intended contract. No server, CLI or
-SDK is released. Examples are proposed syntax. Tables give proposed defaults
-unless explicitly marked as agreed. Each feature will acquire runnable examples
-and implementation status as it ships.
+**Foundation.** The configuration reference covers implemented features.
+Design pages describe the planned engine and adapters. No SDK is released.
 
 | Start here | What you can learn |
 | --- | --- |
+| [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |
 | [Brand](brand.md) | Approved Flow logo and symbol assets |
 | [Design](design.md) | How one record participates in independent processes and how a command commits |
