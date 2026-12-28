@@ -1,0 +1,30 @@
+name: Bug report
+description: Report unexpected behavior with a small reproduction.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Flow version or commit
+      placeholder: Commit SHA, Go version, OS and PostgreSQL version if relevant
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest YAML and command that show the problem. Remove secrets and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior and sanitized errors
+    validations:
+      required: true

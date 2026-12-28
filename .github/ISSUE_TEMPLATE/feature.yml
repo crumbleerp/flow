@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a workflow or API improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What workflow is hard to express today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed behavior
+      description: Include a small YAML, CLI or API example and the expected result.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Alternatives and compatibility
+      description: Consider existing data, permissions and migration paths.
