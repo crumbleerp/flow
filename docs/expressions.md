@@ -38,3 +38,13 @@ that result. A missing length stays absent. Use exists for presence checks.
 Date, timestamp, object and reference fields support presence checks only.
 Array length and emptiness work for every item type. A typo such as
 `true || record.amunt > 0` fails before evaluation.
+
+## PostgreSQL
+
+Predicate.SQL(alias, offset) returns a boolean SQL fragment, positional
+arguments and an error. Supply the typed data table alias and the number
+of already-bound parameters. For alias d and offset 4, the first literal
+uses $5. Append arguments in returned order. Never interpolate user input.
+Field identifiers come from the checked tree. String comparisons use C
+collation to match Go. Integration tests compare missing, empty and populated
+rows in both evaluators, including integers above the exact float64 range.
