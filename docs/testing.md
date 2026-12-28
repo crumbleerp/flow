@@ -22,8 +22,14 @@ and leaves test objects in the disposable bucket. CI provisions Moto.
 
 ## HTTP benchmark
 
-Use the [README command](../README.md#benchmarks) with a dedicated local
-PostgreSQL 18 server. A skipped run produces no BenchmarkHTTP rows.
+Set FLOW_TEST_DATABASE_URL to a dedicated local PostgreSQL 18 server.
+Run the [benchmark suite](../README.md#benchmarks) from the repository root.
+
+~~~sh
+go test ./internal/e2e -run '^$' -bench '^BenchmarkHTTP$' -cpu=8 -benchtime=200x -count=3
+~~~
+
+A skipped run produces no BenchmarkHTTP rows.
 The client runs in the test process. The server runs in a separate
 unmodified process built with the current Go toolchain. Each case uses
 a fresh database with 10,000 synthetic records, one active queue placement
