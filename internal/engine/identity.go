@@ -57,6 +57,27 @@ func (in Login) validate() error {
 	return nil
 }
 
+func (a *App) issuer(ctx context.Context, s session) (Key, error) {
+	key, err := scanKey(s.QueryRow(ctx, "SELECT "+keyColumns+" FROM flow.keys WHERE digest=$1 AND subject IS NULL AND revoked IS NULL FOR SHARE", a.digest))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Key{}, ErrKey
+	}
+	return key, err
+}
+
+// IssuerRevision authenticates the issuer-only GraphQL schema. Login rechecks the key.
+func (a *App) IssuerRevision(ctx context.Context) (int64, error) {
+	var revision int64
+	err := a.transaction(ctx, func(s session) error {
+		if _, err := a.issuer(ctx, s); err != nil {
+			return err
+		}
+		revision = s.revision
+		return nil
+	})
+	return revision, err
+}
+
 func (a *App) Login(ctx context.Context, in Login) (Credential, error) {
 	var out Credential
 	if err := in.validate(); err != nil {
@@ -66,10 +87,7 @@ func (a *App) Login(ctx context.Context, in Login) (Credential, error) {
 		var issuer Key
 		if a.digest != nil {
 			var err error
-			issuer, err = scanKey(s.QueryRow(ctx, "SELECT "+keyColumns+" FROM flow.keys WHERE digest=$1 AND subject IS NULL AND revoked IS NULL FOR SHARE", a.digest))
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrKey
-			}
+			issuer, err = a.issuer(ctx, s)
 			if err != nil {
 				return err
 			}

@@ -141,3 +141,50 @@ func TestPortalCompletion(t *testing.T) {
 		t.Fatal(msg)
 	}
 }
+
+func TestIssuer(t *testing.T) {
+	host, _ := setup(t)
+	issuer, err := host.CreateIssuer(t.Context(), engine.Issuer{Name: "site", Service: "website", Delegate: []string{"reader"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(token, q string, status int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		New(host).ServeHTTP(w, request(t, token, q))
+		if w.Code != status {
+			t.Fatalf("status %d, expected %d", w.Code, status)
+		}
+		return w.Body.String()
+	}
+	query := `mutation{login(external:"42",scope:["reader"],ttl:60){subject secret expires}}`
+	call(issuer.Secret, "{list_sales{id}}", 400)
+	if !strings.Contains(call(issuer.Secret, `mutation{login(external:"42",assign:["manager"]){secret}}`, 200), "FORBIDDEN") {
+		t.Fatal("unexpected grant")
+	}
+	if !strings.Contains(call(issuer.Secret, `mutation{login(external:"42",ttl:0){secret}}`, 200), "INVALID_INPUT") {
+		t.Fatal("unexpected lifetime")
+	}
+	var subject string
+	for range 2 {
+		var res struct {
+			Data struct {
+				Login struct{ Subject, Secret, Expires string }
+			}
+		}
+		if err := json.Unmarshal([]byte(call(issuer.Secret, query, 200)), &res); err != nil {
+			t.Fatal(err)
+		}
+		key := res.Data.Login
+		if key.Secret == "" || key.Subject == "" || key.Expires == "" || subject != "" && key.Subject != subject {
+			t.Fatal("expected session with stable identity")
+		}
+		subject = key.Subject
+		call(key.Secret, query, 400)
+		call(key.Secret, "{list_sales{id}}", 200)
+	}
+	if err := host.Revoke(t.Context(), issuer.Key.ID); err != nil {
+		t.Fatal(err)
+	}
+	call(issuer.Secret, query, 401)
+}

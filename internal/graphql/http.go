@@ -54,6 +54,11 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	app := h.host.WithKey(auth[1])
 	cat, err := app.Catalog(r.Context())
+	var s *g.Schema
+	issuer := errors.Is(err, engine.ErrKey)
+	if issuer {
+		cat.Revision, err = app.IssuerRevision(r.Context())
+	}
 	if errors.Is(err, engine.ErrKey) {
 		unauthorized(w)
 		return
@@ -62,7 +67,11 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(w, 503, "Flow unavailable")
 		return
 	}
-	s, err := build(app, cat)
+	if issuer {
+		s, err = issuerSchema(app, cat.Revision)
+	} else {
+		s, err = build(app, cat)
+	}
 	if err != nil {
 		reject(w, 500, "could not build schema")
 		return
@@ -83,5 +92,5 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", "Bearer")
-	reject(w, 401, "valid session key required")
+	reject(w, 401, "valid API key required")
 }

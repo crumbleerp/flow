@@ -12,11 +12,40 @@ mux.Handle("/graphql", flow.GraphQL(app))
 POST a JSON object with query (required string), operationName (required
 when choosing between operations) and variables (optional object). Send
 Content-Type application/json and Authorization Bearer followed by a user
-session key. Missing, expired, revoked and issuer keys return 401. There is
+session or issuer key. Missing, expired and revoked keys return 401. There is
 no database-host fallback. Invalid operations return 400. Inspect errors
 alongside data for execution errors even on 200. Responses are private and
 uncached. The handler limits requests to 1 MiB, documents to 64 KiB and
 estimated operation cost to 20,000. Each root mutation commits separately.
+
+## Delegated login
+
+Use an issuer bearer key on the backend after authenticating the user. Its
+schema exposes only revision, introspection and login. Session keys cannot
+call login. Use a service with a default role or grant the role in advance.
+
+~~~graphql
+mutation Login($profile: JSON) {
+  login(external: "user_519", profile: $profile, scope: ["reader"], ttl: 900) {
+    subject secret expires
+  }
+}
+~~~
+
+| Argument | Contract |
+| --- | --- |
+| external | Required String, nonblank, at most 512 bytes. Stable within the issuer. |
+| profile | Optional JSON variable, e.g. `{"name":"Alex"}`. Omitted fields persist. Null members clear values. See [profile](access.md#identity-profile). |
+| scope | Optional list of role strings, defaults to all permitted grants. An empty list issues a powerless session. |
+| assign | Optional role list, defaults to no changes. Adds grants only with assignment permission. |
+| ttl | Optional Int in seconds from 1 to the service cap, defaulting to that cap (maximum 86400). |
+
+Session.subject is the stable identity ID. Session.secret is the new bearer
+string returned once. Session.expires is its RFC3339 UTC expiration string.
+All three are non-null. Keep both keys private. An undelegated role produces
+FORBIDDEN and rolls back the profile change. Invalid TTL outside 1–86400
+returns INVALID_INPUT. Invalid profiles or service lifetime violations
+return OPERATION_FAILED. No database migration is required.
 
 ## Introspection
 
