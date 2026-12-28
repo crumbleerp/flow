@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func New(t *testing.T) func() *pgx.Conn {
+func New(t testing.TB) func() *pgx.Conn {
 	url := os.Getenv("FLOW_TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set FLOW_TEST_DATABASE_URL to test PostgreSQL")
