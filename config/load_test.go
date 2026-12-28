@@ -91,3 +91,18 @@ func TestAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestRelations(t *testing.T) {
+	for _, body := range []string{
+		"parent: {}", "children: {}", "x: {cardinality: some}", "x: {inverse: blocks}",
+		"x: {inverse: y, symmetric: true}", "x: {inverse: y}, z: {inverse: y}", "x: {inverse: x}",
+	} {
+		if _, err := config.Load(file(t, t.TempDir(), "flow.yaml", base+"relations: {"+body+"}")); err == nil || !strings.Contains(err.Error(), "flow.yaml:") {
+			t.Fatal(body, err)
+		}
+	}
+	d, err := config.Load("../examples/sales/relations.yaml")
+	if err != nil || d.Links()["duplicate"].Inverse != "duplicates" || d.Links()["parent"].Cardinality != "one" {
+		t.Fatal(d, err)
+	}
+}

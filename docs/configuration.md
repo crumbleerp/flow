@@ -84,7 +84,7 @@ Removing or renaming used definitions requires migration. See
 See [access](access.md) and the [sales example](../examples/sales/access.yaml).
 The compiler validates roles and optional services across includes. Use
 `roles.<id>.boards.<board>` with a list, quoted "*" or an object with allow
-and optional where. Actions are view, edit, create, move, attach and events.
+and optional where. Actions are view, edit, create, move, attach, link and events.
 A wildcard stands alone. Field lists accept ["*"] or distinct field names.
 Managed fields cannot be named for editing. The wildcard never overrides
 engine validation. Predicates can compare string fields with actor.id,
@@ -92,3 +92,5 @@ the internal identity UUID bound as a string. Ordinary query filters and
 workflow guards have no actor binding. Service ttl uses Go duration syntax
 with a minimum of one second. Neither inheritance nor service roles can
 include admin. Missing references, cycles and duplicate entries fail validation.
+
+See [relations](relations.md) for built-in and custom links and the link action.

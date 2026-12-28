@@ -193,7 +193,7 @@ relations:
 
 `inverse` names reverse traversal. `cardinality` limits outgoing links per
 record to one or many. `symmetric` exposes both directions under one name.
-`acyclic` rejects an edge that would introduce a cycle. Proposed defaults
+`acyclic` rejects an edge that would introduce a cycle. Defaults
 are many, directed and cycles allowed except for self-links. Validate inverse
 name collisions. Reject symmetric plus explicit inverse. A subtask is a
 distinct record. An active portal shares its parent's record.

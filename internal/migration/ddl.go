@@ -81,6 +81,12 @@ func index(id string, idx schema.Index) string {
 }
 
 func changes(old, next schema.Definition) ([]string, error) {
+	prior, nextLinks := old.Links(), next.Links()
+	for _, id := range slices.Sorted(maps.Keys(prior)) {
+		if nextLinks[id] != prior[id] {
+			return nil, fmt.Errorf("relations.%s: changing or removing a relation requires explicit migration", id)
+		}
+	}
 	for _, id := range slices.Sorted(maps.Keys(old.Boards)) {
 		b, ok := next.Boards[id]
 		if !ok || !same(old.Boards[id], b) {

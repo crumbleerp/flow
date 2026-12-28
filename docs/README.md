@@ -8,6 +8,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | [CLI](cli.md) | Build, validate, plan and apply |
 | [GraphQL](graphql.md) | Authenticated HTTP, introspection, typed queries and mutations |
 | [Records](records.md) | Embedded creation, applied defaults and active placements |
+| [Relations](relations.md) | Subtasks, dependencies and custom link kinds |
 | [Expressions](expressions.md) | Typed predicates, operator precedence and missing values |
 | [Actions](actions.md) | Stage entry, exit, assignments and domain events |
 | [Events](events.md) | Outbox catalog, filtered replay and durable subscriptions |

@@ -1,0 +1,10 @@
+include: [access.yaml]
+relations:
+  duplicate: {inverse: duplicates, cardinality: one, acyclic: true}
+roles:
+  coordinator:
+    extends: [manager]
+    boards:
+      sales:
+        allow: [link]
+        where: 'record.amount < 1000'

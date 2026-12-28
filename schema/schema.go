@@ -9,11 +9,12 @@ import (
 )
 
 type Definition struct {
-	Version  int
-	Schemas  map[string]Schema
-	Boards   map[string]Board
-	Roles    map[string]Role    `json:",omitempty"`
-	Services map[string]Service `json:",omitempty"`
+	Relations map[string]Relation `json:",omitempty"`
+	Version   int
+	Schemas   map[string]Schema
+	Boards    map[string]Board
+	Roles     map[string]Role    `json:",omitempty"`
+	Services  map[string]Service `json:",omitempty"`
 }
 
 type Schema struct {
@@ -62,6 +63,9 @@ func (d Definition) Validate() error {
 		}
 	}
 	if err := d.access(); err != nil {
+		return err
+	}
+	if err := d.relations(); err != nil {
 		return err
 	}
 	return d.portals()
