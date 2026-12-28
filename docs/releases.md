@@ -71,7 +71,13 @@ stops the job. Investigate the discrepancy before cutting a new version.
 
 ## Quickstart archive
 
-Each release ships `flow-quickstart.tar.gz`. Extract it into an empty
+Each release ships `install.sh` pinned to its own version. The installer
+checks the SHA-256 of `flow-quickstart.tar.gz`, creates `./flow-demo`,
+runs the launcher and seeds one sales lead. It refuses to overwrite an
+existing directory. The latest stable installer is available at
+`https://github.com/crumbleerp/flow/releases/latest/download/install.sh`.
+
+For an empty board, extract `flow-quickstart.tar.gz` into an empty
 directory and run `./start` inside flow. The script reads image/VERSION,
 generates a local database password with OpenSSL on first use, builds
 the container from the bundled Linux binaries and starts Docker Compose.
@@ -81,7 +87,6 @@ with the database volume. The demo binds port 8080 on loopback.
 
 The workflow runs `scripts/quickstart.sh "$version"` after packaging the CLI.
 The optional second argument is the directory containing amd64 and arm64
-binary folders. The third is the output directory. CI extracts the archive
+binary folders. The third is the output directory. CI runs the installer against local release assets
 outside the checkout and checks a scoped GraphQL request against its server.
-For v0.1.0 the archive was added after publication and has a separate
-`flow-quickstart.tar.gz.sha256` checksum.
+Each archive has a separate `flow-quickstart.tar.gz.sha256` checksum.

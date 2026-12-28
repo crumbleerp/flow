@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Flow</h1>
-<p align="center"><strong>A self-hosted workflow engine for the software you build.</strong></p>
+<p align="center"><strong>Define a workflow in YAML. Get a GraphQL API backed by PostgreSQL.</strong></p>
 <p align="center">
   <a href="#try-flow">Quickstart</a> ·
   <a href="docs/README.md">Documentation</a> ·
@@ -12,30 +12,15 @@
   <a href="https://github.com/crumbleerp/flow/releases/latest">Downloads</a>
 </p>
 
-Flow gives your application a backend for sales pipelines, approval queues and task boards. Define fields, stages and permissions in YAML. Flow turns that definition into a GraphQL API and stores your records in PostgreSQL.
-
-Your app owns the interface and signs users in. Flow decides which records they can see, what they can change and where a card can move. Subscribe to events when your app needs to send a notification, sync another system or start a job.
-
 ## Try Flow
 
-Start a local sales pipeline with Docker Compose, curl and OpenSSL. Run these commands in an empty directory on macOS or Linux.
+Run a sales pipeline locally with Docker Compose on macOS or Linux.
 
 ~~~sh
-curl -fLO https://github.com/crumbleerp/flow/releases/download/v0.1.0/flow-quickstart.tar.gz
-tar -xzf flow-quickstart.tar.gz
-cd flow
-./start
+curl -fsSL https://github.com/crumbleerp/flow/releases/latest/download/install.sh | sh
 ~~~
 
-The [quickstart](https://github.com/crumbleerp/flow/releases/download/v0.1.0/flow-quickstart.tar.gz) includes the Linux binaries for amd64 and arm64, [compose.yaml](compose.yaml) and an editable [flow.yaml](flow.yaml). The launcher creates a local password in `.env`, starts PostgreSQL 18, applies the workflow and serves GraphQL at **http://127.0.0.1:8080/graphql**. Docker fetches the database and certificate images. No Git checkout, registry login or Go toolchain is required.
-
-### Create your first lead
-
-~~~sh
-docker compose exec flow /flow records create sales --set name=Alex --set amount=250
-~~~
-
-Alex enters `queue` with status `pending`. The sales team can start processing the lead and then accept or reject it. Flow rejects a direct jump from the queue to a decision.
+The [installer](scripts/install.sh) starts Flow and PostgreSQL in `./flow-demo`, creates a lead named **Alex**, and prints the record as JSON. The API listens at `http://127.0.0.1:8080/graphql`. You’ll need Docker with Compose and Buildx, curl, tar and OpenSSL.
 
 ```text
                        ┌── accepted  →  won
@@ -43,11 +28,16 @@ queue ── processing ───┤
                        └── rejected  →  lost
 ```
 
+Alex starts in `queue` with status `pending`. Try moving the lead to `processing` using the SDK below. Flow updates the status automatically and prevents anyone from skipping straight to `accepted`.
+
+**Stop** with `(cd flow-demo && docker compose down)`. **Resume** with `(cd flow-demo && ./start)`. Your records stay in the database volume.
+
 ### Connect your app
 
 Issue a session for the demo manager. Run the next commands in the same shell with jq installed. Keep this token on the server.
 
 ~~~sh
+cd flow-demo
 export FLOW_TOKEN=$(docker compose exec -T flow /flow identities login demo --assign manager | jq -er .secret)
 curl -fsS http://127.0.0.1:8080/graphql \
   -H "Authorization: Bearer $FLOW_TOKEN" -H 'Content-Type: application/json' \
@@ -131,7 +121,7 @@ One instance serves one tenant. Run the [standalone server](docs/cli.md) alongsi
 <details>
 <summary><strong>Manage the local Compose stack</strong></summary>
 
-Edit `flow.yaml` in the extracted directory. Preview changes before applying them.
+Edit `flow.yaml` in `flow-demo`. Preview changes before applying them.
 
 ~~~sh
 docker compose run --rm migrate migrate plan -c /flow.yaml
@@ -146,7 +136,7 @@ The server reads the committed definition. Refresh SDK introspection after schem
 <details>
 <summary><strong>Use Docker with your own PostgreSQL database</strong></summary>
 
-From the extracted directory, export `FLOW_DATABASE_URL` with a database address reachable from the container. Use a free host port. The quickstart binaries let you build the image locally.
+From `flow-demo`, export `FLOW_DATABASE_URL` with a database address reachable from the container. Use a free host port. The quickstart binaries let you build the image locally.
 
 ~~~sh
 docker buildx build --load -t flow:local image
