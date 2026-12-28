@@ -241,3 +241,7 @@ value) on individual messages. All arguments here are required. A false
 Boolean value reverses the corresponding action. All return Comment.
 A closed thread returns RESOLVED on reply. Invalid parts return INVALID_COMMENT.
 Event.comment carries the message UUID on replay and subscriptions.
+
+Invalid identifiers, out-of-range pagination limits and invalid writable
+fields return INVALID_INPUT in extensions.code. Writable field errors name
+the path in the message, for example `fields.name: required field`.

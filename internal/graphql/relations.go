@@ -1,7 +1,6 @@
 package graphql
 
 import (
-	"errors"
 	"maps"
 
 	g "github.com/ccbrown/api-fu/graphql"
@@ -40,8 +39,8 @@ func relations(app *engine.App, cat engine.Catalog, q, m fields) (*g.InputObject
 				id = text(c.Object.(object)["id"])
 			}
 			in := engine.Links{Kind: text(c.Arguments["kind"]), After: engine.ID(text(c.Arguments["after"])), Limit: integer(c.Arguments["limit"])}
-			if c.Arguments["limit"] != nil && in.Limit < 1 {
-				return nil, errors.New("limit must be positive")
+			if c.Arguments["limit"] != nil && (in.Limit < 1 || in.Limit > 1000) {
+				return nil, invalidLimit
 			}
 			page, err := app.Relations(c.Context, engine.ID(id), in)
 			if err != nil {

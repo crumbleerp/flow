@@ -58,6 +58,7 @@ type (
 )
 
 var (
+	ErrReference      = engine.ErrReference
 	ErrComment        = engine.ErrComment
 	ErrResolved       = engine.ErrResolved
 	ErrRelation       = engine.ErrRelation

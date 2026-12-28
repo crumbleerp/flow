@@ -76,7 +76,7 @@ func comments(app *engine.App, q, m fields) {
 		}
 		limit := integer(a["limit"])
 		if a["limit"] != nil && (limit < 1 || limit > 1000) {
-			return nil, public(engine.ErrComment)
+			return nil, invalidLimit
 		}
 		rows, err := app.Comments(c.Context, engine.Comments{Scope: scope, Parent: parent, Limit: limit, After: engine.ID(text(a["after"]))})
 		if err != nil {

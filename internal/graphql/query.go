@@ -66,8 +66,8 @@ func (b board) queries(q fields, linked *g.InputObjectType) {
 			if filter, ok := a["linked"].(object); ok {
 				in.Linked = &engine.Linked{Record: engine.ID(text(filter["record"])), Kind: text(filter["kind"])}
 			}
-			if a["limit"] != nil && in.Limit < 1 {
-				return nil, errors.New("limit must be positive")
+			if a["limit"] != nil && (in.Limit < 1 || in.Limit > 1000) {
+				return nil, invalidLimit
 			}
 			for _, v := range array(a["orderBy"]) {
 				in.Order = append(in.Order, text(v))

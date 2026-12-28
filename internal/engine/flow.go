@@ -46,6 +46,7 @@ type Records struct {
 }
 
 var (
+	ErrReference = errors.New("invalid identifier or reference")
 	ErrMissing   = errors.New("record or placement not found")
 	ErrConflict  = errors.New("conflicting record or position")
 	ErrEntry     = errors.New("stage entry denied")
@@ -124,7 +125,7 @@ func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 		case "42P01", "3F000":
 			return ErrMigration
 		case "22P02", "23503":
-			return errors.New("invalid identifier or reference")
+			return ErrReference
 		}
 		return fmt.Errorf("database operation failed (SQLSTATE %s)", pg.Code)
 	}

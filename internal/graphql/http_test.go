@@ -43,6 +43,16 @@ func TestHTTP(t *testing.T) {
 	}
 	reader := login(t, host, "reader")
 	admin := login(t, host, "admin")
+	for query, want := range map[string]string{
+		`mutation{create_sales(fields:{amount:10}){id}}`:          "fields.name",
+		`mutation{create_sales(fields:{name:"x",amount:-1}){id}}`: "fields.amount",
+		`{get_sales(id:"bad"){id}}`:                               "invalid identifier",
+		`{list_sales(limit:1001){id}}`:                            "limit",
+	} {
+		if got := call(admin, query, 200); !strings.Contains(got, "INVALID_INPUT") || !strings.Contains(got, want) {
+			t.Fatal(got)
+		}
+	}
 	for _, token := range []string{"", "invalid"} {
 		call(token, "{revision}", 401)
 	}

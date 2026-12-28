@@ -70,6 +70,12 @@ func (b board) mutations(m fields) {
 				rec, err = b.records.Move(c.Context, id, engine.Move{Stage: stage, Version: version, Position: engine.Position{Before: engine.ID(text(a["before"])), After: engine.ID(text(a["after"])), Edge: text(a["edge"])}})
 			}
 			if err != nil {
+				if action == "create" {
+					return nil, writeError(err, b.spec.Create)
+				}
+				if action == "edit" {
+					return nil, writeError(err, b.spec.Edit)
+				}
 				return nil, public(err)
 			}
 			return row(rec), nil

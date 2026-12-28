@@ -112,7 +112,7 @@ func events(def *g.SchemaDefinition, app *engine.App, cat engine.Catalog) {
 		}
 		limit := integer(c.Arguments["limit"])
 		if c.Arguments["limit"] != nil && (limit < 1 || limit > 1000) {
-			return nil, errors.New("invalid event limit")
+			return nil, invalidLimit
 		}
 		page, err := app.Events(c.Context, o.Filter, after, limit)
 		if err != nil {
