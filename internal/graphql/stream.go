@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,7 +16,7 @@ import (
 )
 
 func stream(w http.ResponseWriter, r *http.Request, req *g.Request, app *engine.App) {
-	if !strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+	if !acceptsStream(r.Header.Values("Accept")) {
 		reject(w, 406, "subscriptions require Accept: text/event-stream")
 		return
 	}
@@ -85,4 +87,23 @@ func stream(w http.ResponseWriter, r *http.Request, req *g.Request, app *engine.
 			}
 		}
 	}
+}
+
+func acceptsStream(headers []string) bool {
+	for _, header := range headers {
+		for part := range strings.SplitSeq(header, ",") {
+			media, params, err := mime.ParseMediaType(part)
+			if err != nil || media != "text/event-stream" {
+				continue
+			}
+			q, ok := params["q"]
+			if !ok {
+				return true
+			}
+			if weight, err := strconv.ParseFloat(q, 64); err == nil && weight > 0 && weight <= 1 {
+				return true
+			}
+		}
+	}
+	return false
 }

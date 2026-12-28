@@ -112,7 +112,7 @@ subscription Watch($name: String!) {
 ~~~
 
 POST the same JSON envelope with variables {"name":"stage.entered"} and
-Accept text/event-stream. Without that header a subscription returns 406.
+Accept text/event-stream. The explicit media type is case-insensitive. Missing, unrelated or zero-weight stream types return 406.
 One connection carries one operation. The server sends a ready comment
 after registration, next events containing GraphQL results in the data line,
 and keepalive comments every 15 seconds. Disconnect to cancel. Terminal
