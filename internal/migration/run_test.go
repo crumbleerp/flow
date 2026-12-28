@@ -103,7 +103,7 @@ func TestUpgrade(t *testing.T) {
 		}
 	}
 	var ok bool
-	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=6").Scan(&ok); err != nil || !ok {
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=7").Scan(&ok); err != nil || !ok {
 		t.Fatal("unexpected revision after upgrade", err)
 	}
 }
@@ -160,5 +160,24 @@ func TestEventUpgrade(t *testing.T) {
 	var ok bool
 	if err = c.QueryRow(ctx, "SELECT bool_and(ordinal=cursor) AND (SELECT cursor FROM flow.stream)=2 FROM flow.outbox").Scan(&ok); err != nil || !ok {
 		t.Fatal(ok, err)
+	}
+}
+
+func TestRelationMigration(t *testing.T) {
+	ctx := t.Context()
+	c := testdb.New(t)()
+	defer c.Close(ctx)
+	d, err := config.Load("../../examples/sales/relations.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	delete(d.Relations, "duplicate")
+	for _, apply := range []bool{false, true} {
+		if _, err = Run(ctx, c, d, apply); err == nil {
+			t.Fatal("removed a relation without migration")
+		}
 	}
 }

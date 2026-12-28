@@ -90,3 +90,12 @@ Clear assignments and revoke dependent keys before removing those definitions.
 The history target is now exactly one record, credential or identity. Existing
 record operations retain their versions. Access events have no record version.
 Upgrade before starting consumers. Previous key operations are not backfilled.
+
+## Engine revision 7
+
+Apply before using [relations](relations.md). This adds flow.relations and
+an optional relation target to history. Existing records and field references
+are unchanged. A link uses an independent UUIDv7 and retains its history
+after removal. Active link uniqueness and the single-parent constraint are
+also enforced by partial unique indexes. The migration does not infer links
+from existing foreign keys.
