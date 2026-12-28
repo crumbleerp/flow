@@ -97,8 +97,13 @@ func (a *App) replay(ctx context.Context, f event.Filter, after event.Cursor, li
 		if err := s.QueryRow(ctx, "SELECT cursor FROM flow.stream").Scan(&tail); err != nil {
 			return err
 		}
+		batch := limit
 		for {
-			page, err := readEvents(ctx, s, f, after, limit)
+			page, err := readEvents(ctx, s, f, after, batch)
+			if err != nil {
+				return err
+			}
+			allowed, err := s.eventEndpoints(ctx, page)
 			if err != nil {
 				return err
 			}
@@ -106,7 +111,13 @@ func (a *App) replay(ctx context.Context, f event.Filter, after event.Cursor, li
 				if e.Cursor > tail {
 					return nil
 				}
-				ok, err := s.visibleEvent(ctx, &e)
+				var ok bool
+				if e.Relation != "" && s.access != nil {
+					target, _ := e.Payload["target"].(string)
+					ok = allowed[e.Record] && allowed[ID(target)]
+				} else {
+					ok, err = s.visibleEvent(ctx, &e)
+				}
 				if err != nil {
 					return err
 				}
@@ -118,9 +129,11 @@ func (a *App) replay(ctx context.Context, f event.Filter, after event.Cursor, li
 				}
 				after = e.Cursor
 			}
-			if len(page) < limit || after >= tail {
+			if len(page) < batch || after >= tail {
 				return nil
 			}
+			// A small limit may still require skipping many hidden rows.
+			batch = max(100, batch)
 		}
 	})
 	if err != nil {
