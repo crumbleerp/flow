@@ -83,6 +83,9 @@ func (in List) compile(s schema.Schema, access policy, board string, args []any)
 		}
 		sql.WriteString(" NULLS LAST, ")
 	}
-	sql.WriteString("array_position($3::text[],p.stage),p.position,p.id LIMIT $4")
+	if in.Stage == "" {
+		sql.WriteString("array_position($2::text[],p.stage),")
+	}
+	sql.WriteString("p.position,p.id LIMIT $3")
 	return sql.String(), args, nil
 }
