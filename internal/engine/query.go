@@ -30,9 +30,10 @@ func (q Query) OrderBy(key string) Query {
 func (q Query) Limit(size int) Query                      { q.input.Limit = size; return q }
 func (q Query) Get(ctx context.Context) ([]Record, error) { return q.records.List(ctx, q.input) }
 
-func (in List) compile(s schema.Schema, args []any) (string, []any, error) {
+func (in List) compile(s schema.Schema, access policy, board string, args []any) (string, []any, error) {
 	types := s.Types()
 	var sql strings.Builder
+	var keys []string
 	if len(in.Where) > 32 || len(in.Order) > 16 {
 		return "", nil, errors.New("maximum 32 filters and 16 sort keys")
 	}
@@ -41,6 +42,7 @@ func (in List) compile(s schema.Schema, args []any) (string, []any, error) {
 		if err != nil {
 			return "", nil, err
 		}
+		keys = append(keys, p.Keys()...)
 		filter, bound, err := p.SQL("d", len(args))
 		if err != nil {
 			return "", nil, err
@@ -49,6 +51,14 @@ func (in List) compile(s schema.Schema, args []any) (string, []any, error) {
 		sql.WriteString(filter)
 		args = append(args, bound...)
 	}
+	for _, sort := range in.Order {
+		keys = append(keys, strings.TrimPrefix(sort, "-"))
+	}
+	restriction, args, err := access.restrict(board, slices.Compact(keys), args)
+	if err != nil {
+		return "", nil, err
+	}
+	sql.WriteString(restriction)
 	sql.WriteString(" ORDER BY ")
 	seen := map[string]bool{}
 	for _, sort := range in.Order {

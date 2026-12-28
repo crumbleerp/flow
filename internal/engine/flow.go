@@ -73,6 +73,7 @@ type session struct {
 	now      time.Time
 	revision int64
 	run      *portalRun
+	access   policy
 }
 
 func (a *App) manage(ctx context.Context, fn func(session) error) error {
@@ -82,7 +83,12 @@ func (a *App) manage(ctx context.Context, fn func(session) error) error {
 	return a.transaction(ctx, fn)
 }
 func (a *App) run(ctx context.Context, fn func(session) error) error {
-	return a.manage(ctx, fn)
+	return a.transaction(ctx, func(s session) error {
+		if err := s.authorize(ctx, a.digest); err != nil {
+			return err
+		}
+		return fn(s)
+	})
 }
 func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 	err := pgx.BeginTxFunc(ctx, a.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
@@ -105,7 +111,7 @@ func (a *App) transaction(ctx context.Context, fn func(session) error) error {
 		if err := decode(raw, &d); err != nil {
 			return err
 		}
-		return fn(session{tx, d, actor, now, revision, &portalRun{}})
+		return fn(session{tx, d, actor, now, revision, &portalRun{}, nil})
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

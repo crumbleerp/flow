@@ -197,3 +197,35 @@ Never expose that handle or connection string to untrusted consumers.
   Grant(ctx,id,roles) replaces all assignments. An empty list clears them.
   Explicit admin assignment requires the trusted host and a direct host login
   for an admin session. Issuers can never delegate admin.
+
+## Record sessions
+
+Pass the user secret to app.WithKey(secret) and call the usual record methods.
+Keys are checked on each operation. Expiration, revocation of the session or
+issuer and invalid secrets produce ErrKey. The original host retains direct
+database access. A user operation records the identity UUID as its actor.
+
+The role names on a session are an upper bound. Removing an assignment or
+narrowing a service takes effect on the next transaction. Granting a different
+role requires another login to use it. Updating the definition of an existing
+role changes its permissions immediately. Each inherited role retains its own
+board predicate and field lists. For example the sales manager can see the
+name of a lead worth 1000 through reader but cannot see its amount or edit it.
+
+- view exposes placement metadata and the matching role's view fields. Get
+  merges visible placements, hides inaccessible review branches and returns
+  ErrMissing when the record is invisible. List projects only its board.
+  Filters and sort keys require visibility on the selected rows before LIMIT.
+  An entirely forbidden board or query field returns ErrDenied.
+- create requires editable fields for every supplied value and checks the
+  created row with defaults and again after workflow actions. The caller must
+  be able to see the result. An unauthorized result rolls back the command.
+- edit requires a visible placement with edit grants covering every patched
+  field. Each contributing rule must match before and after the change.
+- move includes reordering and requires a visible source and visible anchors.
+  attach requires an existing visible record and permission on the target.
+  Both check their rule again after configured effects. Automatic transitions
+  and portal actions execute as trusted workflow definitions. They do not grant
+  direct access to another placement.
+- Archive, restore and delete affect all placements. Only admin or the database
+  host can perform these operations. Credential administration is host-only.

@@ -34,6 +34,9 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err != nil {
 			return err
 		}
+		if err = s.access.write(r.board, "attach", rec.Fields, nil, nil); err != nil {
+			return err
+		}
 		if rec.Schema != board.Schema {
 			return ErrEntry
 		}
@@ -64,7 +67,14 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 			return err
 		}
 
-		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch})
+		if err = s.access.write(r.board, "attach", rec.Fields, result.Fields, nil); err != nil {
+			return err
+		}
+		if err = s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch}); err != nil {
+			return err
+		}
+		result, err = s.access.project(result)
+		return err
 	})
 	if err != nil {
 		return Record{}, err

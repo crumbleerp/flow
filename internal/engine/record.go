@@ -23,6 +23,9 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if !ok {
 			return ErrBoard
 		}
+		if err := s.access.write(r.board, "create", nil, nil, input.Fields); err != nil {
+			return err
+		}
 		var stage schema.Stage
 		for _, st := range b.Stages {
 			if st.ID == input.Stage || input.Stage == "" && st.Initial {
@@ -46,6 +49,9 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		}
 		fields, err := spec.Prepare(input.Fields, patch)
 		if err != nil {
+			return err
+		}
+		if err := s.access.write(r.board, "create", nil, fields, input.Fields); err != nil {
 			return err
 		}
 		if err := s.lockBoard(ctx, r.board); err != nil {
@@ -78,7 +84,14 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err != nil {
 			return err
 		}
-		return s.log(ctx, result, result)
+		if err = s.access.write(r.board, "create", nil, result.Fields, input.Fields); err != nil {
+			return err
+		}
+		if err = s.log(ctx, result, result); err != nil {
+			return err
+		}
+		result, err = s.access.project(result)
+		return err
 	})
 	if err != nil {
 		return Record{}, err
@@ -132,6 +145,10 @@ func (a *App) Get(ctx context.Context, id ID) (Record, error) {
 	err := a.run(ctx, func(s session) error {
 		var err error
 		result, err = s.get(ctx, id)
+		if err != nil {
+			return err
+		}
+		result, err = s.access.project(result)
 		return err
 	})
 	if err != nil {

@@ -53,3 +53,32 @@ func (s session) rank(ctx context.Context, p Placement, target string, pos Posit
 	}
 	return rank, unchanged && p.Stage == target, err
 }
+
+func (s session) anchor(ctx context.Context, board string, pos Position) error {
+	id := pos.Before
+	if id == "" {
+		id = pos.After
+	}
+	if id == "" || s.access == nil {
+		return nil
+	}
+	var record ID
+	err := s.QueryRow(ctx, "SELECT record::text FROM flow.placements WHERE id=$1 AND board=$2 AND completed IS NULL", id, board).Scan(&record)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrPosition
+	}
+	if err != nil {
+		return err
+	}
+	rec, err := s.get(ctx, record)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrPosition
+	}
+	if err != nil {
+		return err
+	}
+	if !s.access.allows(board, "view", rec.Fields) {
+		return ErrPosition
+	}
+	return nil
+}

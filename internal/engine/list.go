@@ -37,7 +37,7 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 			ids = append(ids, st.ID)
 		}
 		table := pgx.Identifier{"data", b.Schema}.Sanitize()
-		tail, args, err := in.compile(s.def.Schemas[b.Schema], []any{r.board, in.Stage, ids, in.Limit})
+		tail, args, err := in.compile(s.def.Schemas[b.Schema], s.access, r.board, []any{r.board, in.Stage, ids, in.Limit})
 		if err != nil {
 			return err
 		}
@@ -64,7 +64,11 @@ func (r Records) List(ctx context.Context, in List) ([]Record, error) {
 			if err := s.reviews(placements, &rec); err != nil {
 				return err
 			}
-			records = append(records, rec)
+			visible, err := s.access.project(rec)
+			if err != nil {
+				return err
+			}
+			records = append(records, visible)
 		}
 		return rows.Err()
 	})

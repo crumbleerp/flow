@@ -21,6 +21,9 @@ func (a *App) Edit(ctx context.Context, id ID, in Edit) (Record, error) {
 		if err != nil {
 			return err
 		}
+		if err = s.access.edit(rec, nil, in.Fields); err != nil {
+			return err
+		}
 		if err = s.def.Schemas[rec.Schema].Check(in.Fields, true); err != nil {
 			return err
 		}
@@ -35,7 +38,14 @@ func (a *App) Edit(ctx context.Context, id ID, in Edit) (Record, error) {
 		for key := range in.Fields {
 			old[key] = rec.Fields[key]
 		}
-		return s.log(ctx, result, map[string]any{"record": id, "before": old, "after": in.Fields}, "record.updated")
+		if err = s.access.edit(rec, result.Fields, in.Fields); err != nil {
+			return err
+		}
+		if err = s.log(ctx, result, map[string]any{"record": id, "before": old, "after": in.Fields}, "record.updated"); err != nil {
+			return err
+		}
+		result, err = s.access.project(result)
+		return err
 	})
 	if err != nil {
 		return Record{}, err

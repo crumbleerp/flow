@@ -26,6 +26,9 @@ func (a *App) Delete(ctx context.Context, id ID, version int64) (State, error) {
 func (a *App) transition(ctx context.Context, id ID, version int64, event string) (State, error) {
 	result := State{ID: id, Status: event}
 	err := a.run(ctx, func(s session) error {
+		if s.access != nil {
+			return ErrDenied
+		}
 		// Match movement lock order for every board that owns a placement.
 		var boards []string
 		if err := s.QueryRow(ctx, "SELECT ARRAY(SELECT board FROM flow.placements WHERE record=$1 AND completed IS NULL ORDER BY board)", id).Scan(&boards); err != nil {

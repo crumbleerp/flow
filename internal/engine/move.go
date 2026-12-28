@@ -58,8 +58,14 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			return err
 		}
 		p, ok := placement(current, r.board)
-		if !ok {
+		if !ok || !s.access.allows(r.board, "view", current.Fields) {
 			return ErrMissing
+		}
+		if err = s.access.write(r.board, "move", current.Fields, nil, nil); err != nil {
+			return err
+		}
+		if err = s.anchor(ctx, r.board, input.Position); err != nil {
+			return err
 		}
 		target := input.Stage
 		if target == "" {
@@ -70,8 +76,8 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			return err
 		}
 		if step == nil {
-			result = current
-			return nil
+			result, err = s.access.project(current)
+			return err
 		}
 		if target != p.Stage {
 			if err = s.arrive(ctx, id, r.board, stage(s.def.Boards[r.board], target)); err != nil {
@@ -82,7 +88,14 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if err != nil {
 			return err
 		}
-		return s.log(ctx, result, step)
+		if err = s.access.write(r.board, "move", current.Fields, result.Fields, nil); err != nil {
+			return err
+		}
+		if err = s.log(ctx, result, step); err != nil {
+			return err
+		}
+		result, err = s.access.project(result)
+		return err
 	})
 	if err != nil {
 		return Record{}, err
@@ -95,10 +108,16 @@ func (s session) lock(ctx context.Context, id ID, version int64) (Record, error)
 	if err := s.QueryRow(ctx, "SELECT version FROM flow.records WHERE id=$1 AND archived IS NULL AND deleted IS NULL FOR UPDATE", id).Scan(&current); err != nil {
 		return Record{}, err
 	}
+	rec, err := s.get(ctx, id)
+	if err != nil {
+		return Record{}, err
+	}
+	if _, err = s.access.project(rec); err != nil {
+		return Record{}, err
+	}
 	if current != version {
 		return Record{}, ErrConflict
 	}
-	rec, err := s.get(ctx, id)
 	s.run.before = rec.Fields
 	return rec, err
 }

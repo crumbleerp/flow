@@ -221,3 +221,27 @@ func (p *parser) arguments(end string) ([]*node, error) {
 		}
 	}
 }
+
+// Keys returns distinct record fields read by this predicate in source order.
+func (p Predicate) Keys() []string {
+	var keys []string
+	seen := map[string]bool{}
+	var walk func(*node)
+	walk = func(n *node) {
+		if n == nil {
+			return
+		}
+		if n.op == "field" {
+			key := n.value.(string)
+			if !seen[key] {
+				keys = append(keys, key)
+				seen[key] = true
+			}
+		}
+		for _, child := range n.args {
+			walk(child)
+		}
+	}
+	walk(p.root)
+	return keys
+}
