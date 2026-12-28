@@ -82,3 +82,7 @@ run `flow records get "$id"` after entering review.
 For any, completed can be true alongside pending branches. For none,
 waiting is always false. Read the legal placement to inspect its nested
 security branch. Inspect results before moving the parent off the stage.
+
+When a worker completes their last visible placement, Move returns that
+completed run once with its field permissions. Subsequent active reads
+return ErrMissing unless another placement is visible.

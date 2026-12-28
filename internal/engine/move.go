@@ -94,16 +94,21 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if err = s.log(ctx, result, step); err != nil {
 			return err
 		}
-		// A portal outcome removes the placement from active reads. Return the
-		// exact run that was moved, even if another visit has already opened.
-		if r.scoped {
-			if active, ok := placement(result, r.board); !ok || active.ID != p.ID {
-				p.Review = nil
-				if err = s.QueryRow(ctx, "SELECT stage,position::text FROM flow.placements WHERE id=$1 AND completed IS NOT NULL", p.ID).Scan(&p.Stage, &p.Position); err != nil {
+		// Keep active placements for unscoped reads. A portal worker may have
+		// completed their only visible placement, so return that exact run once.
+		if active, ok := placement(result, r.board); !ok || active.ID != p.ID {
+			if !r.scoped {
+				projected, err := r.project(s.access, result)
+				if !errors.Is(err, ErrMissing) {
+					result = projected
 					return err
 				}
-				result.Placements = []Placement{p}
 			}
+			p.Review = nil
+			if err = s.QueryRow(ctx, "SELECT stage,position::text FROM flow.placements WHERE id=$1 AND completed IS NOT NULL", p.ID).Scan(&p.Stage, &p.Position); err != nil {
+				return err
+			}
+			result.Placements = []Placement{p}
 		}
 		result, err = r.project(s.access, result)
 		return err
