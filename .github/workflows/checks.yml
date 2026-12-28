@@ -103,6 +103,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
           scripts/package.sh "$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          scripts/quickstart.sh "$version"
           for zip in dist/assets/*.zip; do unzip -t "$zip"; done
           for archive in dist/assets/*.tar.gz; do tar -tzf "$archive"; done
       - name: Pack matching SDK and Nuxt versions
@@ -124,13 +125,12 @@ jobs:
           sha256sum --check SHA256SUMS
       - name: Exercise the Compose quickstart
         env:
-          FLOW_IMAGE: flow:check
           COMPOSE_PROJECT_NAME: flow-quickstart
         run: |
-          POSTGRES_PASSWORD=$(openssl rand -hex 24)
-          export POSTGRES_PASSWORD
+          tar -xzf dist/assets/flow-quickstart.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/flow"
           trap 'docker compose down -v' EXIT
-          docker compose up -d --wait --wait-timeout 90
+          ./start
           docker compose exec -T flow /flow records create sales --set name=Alex
           token=$(docker compose exec -T flow /flow identities login demo --assign reader | jq -er .secret)
           echo "::add-mask::$token"

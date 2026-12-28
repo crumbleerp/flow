@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+version=$(cat image/VERSION)
+export FLOW_IMAGE="flow-local:$version"
+if [ ! -e .env ]; then
+  password=$(openssl rand -hex 24)
+  (umask 077 && set -C && printf 'POSTGRES_PASSWORD=%s\nFLOW_IMAGE=%s\n' "$password" "$FLOW_IMAGE" > .env)
+fi
+docker buildx build --load --build-arg "VERSION=$version" -t "$FLOW_IMAGE" image
+docker compose up -d --wait --wait-timeout 90
+echo "Flow $version is listening at http://127.0.0.1:8080/graphql"

@@ -64,3 +64,20 @@ to publish both packages under @crumbleerp. Stable releases use latest,
 prereleases use next. Without this setting the tarballs remain available
 through GitHub Releases. Publication across registries is not atomic.
 Check existing tags and package versions before retrying a partial release.
+
+## Quickstart archive
+
+Each release ships `flow-quickstart.tar.gz`. Extract it into an empty
+directory and run `./start` inside flow. The script reads image/VERSION,
+generates a local database password with OpenSSL on first use, builds
+the container from the bundled Linux binaries and starts Docker Compose.
+Docker downloads PostgreSQL and the CA certificate layer. Only the image
+subdirectory enters the build context. Keep .env private and retain it
+with the database volume. The demo binds port 8080 on loopback.
+
+The workflow runs `scripts/quickstart.sh "$version"` after packaging the CLI.
+The optional second argument is the directory containing amd64 and arm64
+binary folders. The third is the output directory. CI extracts the archive
+outside the checkout and checks a scoped GraphQL request against its server.
+For v0.1.0 the archive was added after publication and has a separate
+`flow-quickstart.tar.gz.sha256` checksum.

@@ -1,0 +1,65 @@
+schemas:
+  lead:
+    fields:
+      name: {type: string, required: true}
+      email: {type: email}
+      verified: {type: boolean, default: false}
+      amount: {type: number, min: 0, default: 0}
+      status:
+        type: enum
+        values: [pending, processing, won, lost]
+        default: pending
+        managed: true
+    indexes:
+      - fields: [status, amount]
+      - fields: [email]
+        unique: true
+
+boards:
+  sales:
+    schema: lead
+    stages:
+      - id: queue
+        initial: true
+        entry: {create: true}
+        from: []
+        to: next
+      - id: processing
+        from: [queue]
+        to: [accepted, rejected]
+        when:
+          enter:
+            set: {status: processing}
+      - id: accepted
+        from: [processing]
+        when:
+          enter:
+            set: {status: won}
+      - id: rejected
+        from: [processing]
+        when:
+          enter:
+            set: {status: lost}
+
+roles:
+  reader:
+    boards:
+      sales: [view]
+    records:
+      lead:
+        view: [name, status]
+  manager:
+    extends: [reader]
+    boards:
+      sales:
+        allow: [view, create, edit, move, events]
+        where: 'record.amount < 1000'
+    records:
+      lead:
+        view: [name, amount, status]
+        edit: [name, amount]
+services:
+  website:
+    roles: [reader, manager]
+    default: reader
+    ttl: 1h

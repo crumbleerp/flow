@@ -25,8 +25,8 @@ services:
     depends_on:
       db: {condition: service_healthy}
     volumes:
-      - ./examples:/examples:ro
-    command: ["migrate", "apply", "-c", "/examples/sales/access.yaml"]
+      - ./flow.yaml:/flow.yaml:ro
+    command: ["migrate", "apply", "-c", "/flow.yaml"]
 
   flow:
     <<: *flow
