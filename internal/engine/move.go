@@ -72,6 +72,9 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
 				return ErrTransition
 			}
+			if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
+				return err
+			}
 			values = to.When.Enter.Set
 			events = []string{"stage.exited", "placement.moved", "stage.entered"}
 		}
@@ -132,4 +135,17 @@ func (s session) write(ctx context.Context, r Record, values Fields) error {
 	}
 	_, err := s.Exec(ctx, "UPDATE "+table+" AS d SET "+strings.Join(pairs, ",")+" FROM jsonb_populate_record(NULL::"+table+",$1) AS v WHERE d.id=$2", values, r.ID)
 	return err
+}
+
+var ErrGuard = errors.New("stage guard rejected record")
+
+func (s session) guard(key string, target schema.Stage, fields Fields, creating bool) error {
+	ok, err := s.def.Schemas[key].Allows(target, fields, creating)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrGuard
+	}
+	return nil
 }

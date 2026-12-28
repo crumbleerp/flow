@@ -72,6 +72,7 @@ order. The future engine must check both ends of each move.
 | `…entry.create`, `…entry.attach`, `…entry.portal` | Boolean, false each | Separate entry permissions for creation, attachment and portals. |
 | `…from` | List or free, unrestricted if absent | Empty list blocks ordinary incoming moves. |
 | `…to` | List, free, next or previous, no exits if absent | Neighbors must exist. Free expands to all other stages. Reject self, unknown or repeated names. |
+| `…guard` | Optional boolean expression string, absent allows | Check record fields before entry effects. See [guards](expressions.md#stage-guards). |
 | `…when.enter.set` | Map, empty | Field names to compatible literal values. Reference literals, system values and expressions are outside this slice. |
 
 Removing or renaming used definitions requires migration. See

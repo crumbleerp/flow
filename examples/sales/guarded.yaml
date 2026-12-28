@@ -1,0 +1,15 @@
+include: [flow.yaml]
+boards:
+  approval:
+    schema: lead
+    stages:
+      - id: pending
+        initial: true
+        entry: {create: true, attach: true}
+        guard: 'record.amount >= 100'
+        to: next
+      - id: approved
+        guard: 'record.verified && exists(record.email)'
+        when:
+          enter:
+            set: {status: won}

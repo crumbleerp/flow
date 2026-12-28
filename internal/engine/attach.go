@@ -39,6 +39,9 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if _, found := placement(rec, r.board); found {
 			return ErrConflict
 		}
+		if err := s.guard(board.Schema, entry, rec.Fields, false); err != nil {
+			return err
+		}
 		if err = s.place(ctx, id, r.board, in.Stage); err != nil {
 			return err
 		}

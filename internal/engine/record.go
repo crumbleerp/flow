@@ -37,6 +37,9 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err != nil {
 			return err
 		}
+		if err := s.guard(b.Schema, stage, input.Fields, true); err != nil {
+			return err
+		}
 		var id ID
 		if err := s.QueryRow(ctx, "INSERT INTO flow.records(schema) VALUES($1) RETURNING id::text", b.Schema).Scan(&id); err != nil {
 			return err

@@ -302,3 +302,50 @@ func TestAttach(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 }
+
+func TestGuard(t *testing.T) {
+	app, c := setup(t)
+	ctx := t.Context()
+	d, err := config.Load("../../examples/sales/guarded.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = migration.Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	approve := app.Records("approval")
+	in := flow.Create{Fields: flow.Fields{"name": "A"}}
+	if _, err = approve.Create(ctx, in); !errors.Is(err, flow.ErrGuard) {
+		t.Fatal(err)
+	}
+	r, err := app.Records("sales").Create(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = approve.Attach(ctx, r.ID, flow.Attach{Stage: "pending", Version: 1}); !errors.Is(err, flow.ErrGuard) {
+		t.Fatal(err)
+	}
+	in.Fields["amount"] = 100
+	r, err = approve.Create(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = approve.Move(ctx, r.ID, flow.Move{Stage: "approved", Version: 1}); !errors.Is(err, flow.ErrGuard) {
+		t.Fatal(err)
+	}
+	unchanged, err := app.Get(ctx, r.ID)
+	if err != nil || !reflect.DeepEqual(r, unchanged) {
+		t.Fatal(unchanged, err)
+	}
+	if _, err = app.Edit(ctx, r.ID, flow.Edit{Version: 1, Fields: flow.Fields{"verified": true, "email": "a@example.org"}}); err != nil {
+		t.Fatal(err)
+	}
+	approved, err := approve.Move(ctx, r.ID, flow.Move{Version: 2, Stage: "approved"})
+	if err != nil || approved.Fields["status"] != "won" {
+		t.Fatal(approved, err)
+	}
+	d.Boards["approval"].Stages[0].Guard = "record.typo"
+	if d.Validate() == nil {
+		t.Fatal("invalid guard accepted")
+	}
+}

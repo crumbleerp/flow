@@ -48,3 +48,25 @@ uses $5. Append arguments in returned order. Never interpolate user input.
 Field identifiers come from the checked tree. String comparisons use C
 collation to match Go. Integration tests compare missing, empty and populated
 rows in both evaluators, including integers above the exact float64 range.
+
+## Stage guards
+
+Set `boards.<board>.stages[].guard` to a nonempty predicate string. An
+omitted guard adds no restriction. The [approval example](../examples/sales/guarded.yaml)
+requires an amount of at least 100 to create or attach a lead at pending.
+
+~~~yaml
+- id: approved
+  guard: 'record.verified && exists(record.email)'
+  when:
+    enter:
+      set: {status: won}
+~~~
+
+Invalid names and operand types fail YAML validation. On creation the
+candidate includes defaults and direct input. For attachment and movement,
+the engine reads shared fields under the record lock. Entry assignments
+cannot satisfy their own guard. A false predicate returns flow.ErrGuard
+and rolls back the entire operation, including history and events. Reordering
+within the same stage skips guards. Existing boards still require explicit
+migration for changes. Add the example board alongside sales to try it.

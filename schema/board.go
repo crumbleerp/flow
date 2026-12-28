@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/crumbleerp/flow/expression"
 )
 
 type Board struct {
@@ -11,6 +13,7 @@ type Board struct {
 	Stages []Stage
 }
 type Stage struct {
+	Guard   string `json:",omitempty"`
 	ID      string
 	Name    string
 	Initial bool
@@ -44,6 +47,11 @@ func (b Board) validate(p string, all map[string]Schema) error {
 				return invalid(path+".initial", "expected one default with entry.create enabled")
 			}
 			initial = true
+		}
+		if stage.Guard != "" {
+			if _, err := expression.Compile(stage.Guard, s.Types()); err != nil {
+				return invalid(path+".guard", err.Error())
+			}
 		}
 		set := stage.When.Enter.Set
 		for _, key := range slices.Sorted(maps.Keys(set)) {
