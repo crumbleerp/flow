@@ -59,14 +59,18 @@ func (a *App) On(ctx context.Context, name string, handler event.Handler) (*Subs
 // Subscribe registers before returning. Each subscription owns one PostgreSQL
 // session outside the application pool so handlers may safely call back into Flow.
 func (a *App) Subscribe(ctx context.Context, opts event.Options, handler event.Handler) (*Subscription, error) {
-	if a.digest != nil {
-		return nil, ErrDenied
-	}
 	if handler == nil {
 		return nil, errors.New("event handler required")
 	}
 	if err := opts.Validate(); err != nil {
 		return nil, err
+	}
+	if a.digest != nil {
+		var err error
+		handler, err = a.listener(ctx, &opts, handler)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if opts.Attempts == 0 {
 		opts.Attempts = 4
@@ -101,7 +105,7 @@ func (a *App) Subscribe(ctx context.Context, opts event.Options, handler event.H
 		return nil, err
 	}
 	go func() {
-		err := follow(ctx, conn, opts, after, handler)
+		err := a.follow(ctx, conn, opts, after, handler)
 		conn.Close(context.Background())
 		if ctx.Err() != nil {
 			err = nil
@@ -157,7 +161,7 @@ func register(ctx context.Context, c *pgx.Conn, o event.Options) (event.Cursor, 
 	return tail, nil
 }
 
-func follow(ctx context.Context, c *pgx.Conn, o event.Options, after event.Cursor, handler event.Handler) error {
+func (a *App) follow(ctx context.Context, c *pgx.Conn, o event.Options, after event.Cursor, handler event.Handler) error {
 	scanned := after
 	for {
 		if err := ctx.Err(); err != nil {
@@ -174,6 +178,11 @@ func follow(ctx context.Context, c *pgx.Conn, o event.Options, after event.Curso
 			return err
 		}
 		if len(page) == 0 {
+			if a.digest != nil {
+				if err := a.run(ctx, func(s session) error { return s.streamAccess(o.Filter) }); err != nil {
+					return err
+				}
+			}
 			scanned = tail
 			wait, cancel := context.WithTimeout(ctx, 5*time.Second)
 			_, err = c.WaitForNotification(wait)

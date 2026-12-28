@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -154,5 +155,52 @@ func TestActorScope(t *testing.T) {
 	list, err := u.Records("sales").Query().Limit(1).Get(ctx)
 	if err != nil || len(list) != 1 || list[0].Fields["name"] != string(login.Key.Subject) {
 		t.Fatal(list, err)
+	}
+}
+
+func TestSessionEvents(t *testing.T) {
+	a, _ := access(t)
+	ctx := t.Context()
+	login, err := a.Login(ctx, flow.Login{External: "m", Assign: []string{"manager"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := a.WithKey(login.Secret)
+	for _, amount := range []int{2000, 10} {
+		rec, err := a.Records("sales").Create(ctx, flow.Create{Fields: flow.Fields{"name": "lead", "amount": amount}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.Edit(ctx, rec.ID, flow.Edit{Version: 1, Fields: flow.Fields{"name": "edited", "verified": true}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := u.Events(ctx, flow.Filter{Name: "field.*"}, 0, 1)
+	if err != nil || len(page) != 1 || len(page[0].Payload) != 1 || page[0].Payload["field"] != "name" {
+		t.Fatal(page, err)
+	}
+	if rest, err := u.Events(ctx, flow.Filter{Name: "field.*"}, page[0].Cursor, 1); err != nil || len(rest) != 0 {
+		t.Fatal(rest, err)
+	}
+	zero := flow.Cursor(0)
+	calls := 0
+	sub, err := u.Subscribe(ctx, flow.Subscribe{Consumer: "test", After: &zero, Filter: flow.Filter{Name: "stage.*"}, Attempts: 2}, func(_ context.Context, e flow.Event) error {
+		calls++
+		if len(e.Payload) != 0 {
+			t.Error("exposed change data")
+		}
+		if err := a.Revoke(ctx, login.Key.ID); err != nil {
+			t.Error(err)
+		}
+		return errors.New("retry")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sub.Wait(); !errors.Is(err, flow.ErrKey) || calls != 1 {
+		t.Fatal(calls, err)
+	}
+	if _, err = u.Events(ctx, flow.Filter{Name: "*"}, 0, 1); !errors.Is(err, flow.ErrKey) {
+		t.Fatal(err)
 	}
 }

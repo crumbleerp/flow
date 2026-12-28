@@ -1,8 +1,20 @@
 # Events
 
-Use a trusted host with [database revision 4](migrations.md#engine-revision-4).
-The event stream contains business data. The database role can read the entire
-stream. Filters select events and do not grant or restrict user permissions.
+Use [database revision 5](migrations.md#engine-revision-5). The trusted host
+and admin can read the full stream. Filters narrow the stream within the
+[session permissions](access.md). A restricted session must have both view
+and events on a currently visible active placement matching the event board.
+For record-wide events any such placement suffices. Archived and deleted
+records are hidden. Replay uses current visibility and fills the page after
+authorization. Restricted payloads are empty objects except for field.changed,
+which includes only the readable field name. Read current values with Get.
+
+Scoped subscriptions check the session at registration, on idle polls and
+before each delivery attempt. Named cursors are isolated by key UUID, so
+rotation preserves progress. Invisible rows are skipped. New grants do not
+rewind a consumer. Use a new consumer for a fresh replay. Losing permission
+to the stream or key invalidation stops the listener after retry handling.
+Handlers already running can finish.
 
 ## Replay
 
