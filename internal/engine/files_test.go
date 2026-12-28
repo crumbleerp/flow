@@ -241,3 +241,42 @@ func TestCleanup(t *testing.T) {
 		t.Fatal(resp.StatusCode)
 	}
 }
+
+func TestUploadVerification(t *testing.T) {
+	a, c := storageApp(t)
+	ctx := t.Context()
+	id := lead(t, a, "", 10)
+	in := flow.Upload{Scope: flow.Scope{Type: "card", ID: string(id)}, Name: "bad.png", Size: 5, Type: "image/png"}
+	ticket, err := a.Upload(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, ticket.URL, "hello", in.Type)
+	if _, err = a.Confirm(ctx, ticket.ID); !errors.Is(err, flow.ErrFile) {
+		t.Fatal(err)
+	}
+	in.Type = "text/plain"
+	ticket, err = a.Upload(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, ticket.URL, "hello", in.Type)
+	if _, err = c.Exec(ctx, "UPDATE flow.files SET expires=now()-interval '1 second' WHERE id=$1", ticket.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Confirm(ctx, ticket.ID); !errors.Is(err, flow.ErrFile) {
+		t.Fatal(err)
+	}
+	if page, err := a.Files(ctx, id, "", 10); err != nil || len(page) != 0 {
+		t.Fatal(page, err)
+	}
+	d, err := config.Load("../../examples/sales/files.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Storage.S3.Bucket = "another-bucket"
+	d.Services["team"] = schema.Service{Roles: []string{"contributor"}, Default: "contributor"}
+	if _, err = migration.Run(ctx, c, d, true); err == nil {
+		t.Fatal("accepted a bucket switch")
+	}
+}
