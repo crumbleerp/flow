@@ -1,0 +1,24 @@
+# Flow identity
+
+Approved design 01 uses the Unbounded ≈ glyph (U+2248). All four SVGs
+use outlined paths with transparent backgrounds and require no installed fonts.
+
+| Background | Full logo | Standalone symbol |
+| --- | --- | --- |
+| Dark | [logo.svg](../assets/logo.svg) | [symbol.svg](../assets/symbol.svg) |
+| Light | [logo-light.svg](../assets/logo-light.svg) | [symbol-light.svg](../assets/symbol-light.svg) |
+
+The full logo uses a 155 × 50 frame. The symbol occupies a 30 × 23 slot,
+aligned to its right edge. The visible gap to the F is 13.64 units.
+The wordmark uses Unbounded Medium (500), size 40, tracking −3%.
+The symbol uses weight 900. Scale the artwork uniformly.
+
+On dark surfaces use #C4B4FF with white. On light surfaces use #8E51FF
+with #2B2B3B. Use the standalone symbol for compact placements.
+
+## Repository banner
+
+[header.png](../header.png) is a 2000 × 700 illustration of the inbox workflow.
+The caption, panel headings and attribution use Google Sans. Code uses Google
+Sans Code. Keep the approved Unbounded mark and the white Crumble / xlsft
+attribution in the lower left when updating the illustration.
