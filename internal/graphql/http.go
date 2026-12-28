@@ -74,6 +74,10 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Document = doc
+	if g.IsSubscription(doc, req.OperationName) {
+		stream(w, r, req, app)
+		return
+	}
 	respond(w, 200, g.Execute(req))
 }
 

@@ -147,5 +147,8 @@ func build(app *engine.App, cat engine.Catalog) (*g.Schema, error) {
 	if len(m) > 0 {
 		def.Mutation = &g.ObjectType{Name: "Mutation", Fields: m}
 	}
+	if cat.Events {
+		events(def, app, cat)
+	}
 	return g.NewSchema(def)
 }

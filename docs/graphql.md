@@ -95,3 +95,47 @@ projection as get. An invisible result rolls the operation back.
 Use the latest version. A stale write returns CONFLICT in errors[].extensions.code.
 Invalid transitions, missing placements and denied commands return stable
 codes. Errors from storage are masked. See [record rules](records.md).
+
+## Events and subscriptions
+
+Query.events and Subscription.events appear for sessions with event access.
+Both use [the engine's event filters and visibility rules](events.md).
+With the example manager key, events for amounts of 1000 or more stay hidden
+even when the inherited reader grant permits viewing a record name.
+
+~~~graphql
+subscription Watch($name: String!) {
+  change: events(name: $name, board: sales, after: "0") {
+    id cursor name stage record payload
+  }
+}
+~~~
+
+POST the same JSON envelope with variables {"name":"stage.entered"} and
+Accept text/event-stream. Without that header a subscription returns 406.
+One connection carries one operation. The server sends a ready comment
+after registration, next events containing GraphQL results in the data line,
+and keepalive comments every 15 seconds. Disconnect to cancel. Terminal
+errors are sent as a final next result with errors followed by complete when
+the connection still permits writing. The session is checked again at delivery
+and on idle polls. A failed delivery or revoked key closes the stream.
+
+Save cursor after processing a result. Reconnect with after set to that decimal
+string for exclusive replay. Omit after for live-only delivery. Zero replays
+all matching events before following. Deduplicate by event id. GraphQL stores
+no consumer checkpoint. A normal JSON query can replay one page at a time.
+
+~~~graphql
+query Replay {
+  events(name: "stage.*", board: sales, after: "0", limit: 20) {
+    id cursor name record version stage
+  }
+}
+~~~
+
+Query after defaults to zero. Query limit defaults to 100 (1–1000). Optional
+name defaults to "*" and accepts exact or prefix.* matches. Optional board
+uses the EventBoard enum, stage and field use string keys, record, placement
+and visit use UUIDs. Filters combine with AND. Field selects field.changed.
+Other event fields include operation, ordinal, actor, created, board, placement
+and visit. Restricted payloads contain at most a visible changed field name.
