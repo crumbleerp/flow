@@ -54,8 +54,7 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err := s.lockBoard(ctx, r.board); err != nil {
 			return err
 		}
-		_, err = s.Exec(ctx, "INSERT INTO flow.placements(record,board,stage,position) SELECT $1,$2,$3,coalesce(max(position),0)+1 FROM flow.placements WHERE board=$2 AND stage=$3 AND completed IS NULL", id, r.board, stage.ID)
-		if err != nil {
+		if err := s.place(ctx, id, r.board, stage.ID); err != nil {
 			return err
 		}
 		result, err = s.get(ctx, id)

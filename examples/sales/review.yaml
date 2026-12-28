@@ -1,0 +1,12 @@
+boards:
+  review:
+    schema: lead
+    stages:
+      - id: incoming
+        entry: {attach: true}
+        to: next
+      - id: checked
+        from: [incoming]
+        when:
+          enter:
+            set: {verified: true}

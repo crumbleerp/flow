@@ -64,7 +64,18 @@ func records() *cobra.Command {
 	})
 	edit.Flags().Int64Var(&version, "version", 0, "expected record version (required)")
 	edit.Flags().StringArrayVar(&patch, "set", nil, "field=value, null clears an optional field")
-	group.AddCommand(create, get, read, shift, edit)
+	var target, entry string
+	var expectedVersion int64
+	attach := command("attach ID", "Place an existing record on another board", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		if target == "" || entry == "" || expectedVersion < 1 {
+			return nil, errors.New("provide --board, --stage and a positive --version")
+		}
+		return a.Records(target).Attach(ctx, flow.ID(arg), flow.Attach{Version: expectedVersion, Stage: entry})
+	})
+	attach.Flags().StringVar(&target, "board", "", "destination board")
+	attach.Flags().StringVar(&entry, "stage", "", "permitted attachment stage")
+	attach.Flags().Int64Var(&expectedVersion, "version", 0, "expected record version")
+	group.AddCommand(create, get, read, shift, edit, attach)
 	for _, op := range []struct {
 		name, help string
 		call       func(*flow.App, context.Context, flow.ID, int64) (flow.State, error)

@@ -268,3 +268,37 @@ func TestLifecycle(t *testing.T) {
 		t.Fatal(kept, err)
 	}
 }
+
+func TestAttach(t *testing.T) {
+	app, c := setup(t)
+	ctx := t.Context()
+	sales, review := app.Records("sales"), app.Records("review")
+	r, err := sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": "B"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := config.Load("examples/sales/parallel.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = migration.Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = review.Attach(ctx, r.ID, flow.Attach{Version: 1, Stage: "checked"}); !errors.Is(err, flow.ErrEntry) {
+		t.Fatal(err)
+	}
+	joined, err := review.Attach(ctx, r.ID, flow.Attach{Version: 1, Stage: "incoming"})
+	if err != nil || len(joined.Placements) != 2 {
+		t.Fatal(joined, err)
+	}
+	if _, err = review.Attach(ctx, r.ID, flow.Attach{Version: 2, Stage: "incoming"}); !errors.Is(err, flow.ErrConflict) {
+		t.Fatal(err)
+	}
+	if _, err = review.Move(ctx, r.ID, flow.Move{Version: 2, Stage: "checked"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := sales.List(ctx, flow.List{})
+	if err != nil || len(rows) != 1 || rows[0].ID != r.ID || rows[0].Fields["verified"] != true || rows[0].Placements[0] != r.Placements[0] {
+		t.Fatal(rows, err)
+	}
+}

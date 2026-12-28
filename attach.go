@@ -1,0 +1,59 @@
+package flow
+
+import "context"
+
+type Attach struct {
+	Version int64
+	Stage   string
+}
+
+func (s session) place(ctx context.Context, id ID, board, stage string) error {
+	_, err := s.Exec(ctx, `INSERT INTO flow.placements(record,board,stage,position)
+ SELECT $1,$2,$3,coalesce(max(position),0)+1 FROM flow.placements
+ WHERE board=$2 AND stage=$3 AND completed IS NULL`, id, board, stage)
+	return err
+}
+
+// Attach starts a separate placement without cloning the record.
+func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
+	var result Record
+	err := r.app.run(ctx, func(s session) error {
+		board, ok := s.def.Boards[r.board]
+		if !ok {
+			return ErrBoard
+		}
+		entry := stage(board, in.Stage)
+		if !entry.Entry.Attach {
+			return ErrEntry
+		}
+		if err := s.lockBoard(ctx, r.board); err != nil {
+			return err
+		}
+		rec, err := s.lock(ctx, id, in.Version)
+		if err != nil {
+			return err
+		}
+		if rec.Schema != board.Schema {
+			return ErrEntry
+		}
+		if _, found := placement(rec, r.board); found {
+			return ErrConflict
+		}
+		if err = s.place(ctx, id, r.board, in.Stage); err != nil {
+			return err
+		}
+		if err = s.write(ctx, rec, entry.When.Enter.Set); err != nil {
+			return err
+		}
+		result, err = s.bump(ctx, id)
+		if err != nil {
+			return err
+		}
+		p, _ := placement(result, r.board)
+		return s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": entry.When.Enter.Set}, "placement.created", "stage.entered")
+	})
+	if err != nil {
+		return Record{}, err
+	}
+	return result, nil
+}

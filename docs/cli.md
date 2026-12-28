@@ -73,3 +73,15 @@ flow records restore "$id" --version 3
 Both commands return id, version and status. Use the returned version for the
 next command. The separate `flow records delete ID --version N` command is
 irreversible even though the data remains stored. See [lifecycle](records.md#lifecycle).
+
+## Adding a second board
+
+With a newly created sales record at version 1, the following illustrates
+[attachment](records.md#one-record-on-two-boards). All three flags are required.
+
+~~~sh
+flow migrate apply -c examples/sales/parallel.yaml
+flow records attach "$id" --board review --stage incoming --version 1
+flow records move "$id" --board review --to checked --version 2
+flow records get "$id"
+~~~

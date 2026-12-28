@@ -126,3 +126,16 @@ active or archived records and closes their placements. Both soft states
 retain business values, unique keys and history. Deleted records are
 terminal. Reads and subsequent changes including restore return ErrMissing.
 Events are record.archived, record.restored and record.deleted respectively.
+
+## One record on two boards
+
+Apply [parallel.yaml](../examples/sales/parallel.yaml) after the sales example.
+Use app.Records("review").Attach(ctx, id, flow.Attach{Stage: "incoming", Version: 1})
+with the current record version. Both fields are required. Only a matching
+schema and entry.attach permit this command. A second active placement on the
+same board returns ErrConflict. The new placement appends to the stage and
+runs its entry assignments. The placement.created and stage.entered events
+share the new record version. No automatic parent lock is created.
+
+Move review to checked. Both boards now see verified=true on the same ID.
+The sales placement keeps its stage and position.
