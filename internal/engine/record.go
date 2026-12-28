@@ -68,7 +68,7 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err := s.place(ctx, id, r.board, stage.ID); err != nil {
 			return err
 		}
-		if err := s.enter(ctx, id, r.board, stage); err != nil {
+		if err := s.arrive(ctx, id, r.board, stage); err != nil {
 			return err
 		}
 		result, err = s.get(ctx, id)
@@ -85,6 +85,16 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 
 func (s session) lockBoard(ctx context.Context, boards ...string) error {
 	// Lock reachable boards in a global order before taking the record lock.
+	parents := map[string][]string{}
+	for parent, b := range s.def.Boards {
+		for _, st := range b.Stages {
+			if st.Portals != nil && st.Portals.When.Completed.Move != "" {
+				for child := range st.Portals.Open {
+					parents[child] = append(parents[child], parent)
+				}
+			}
+		}
+	}
 	seen := map[string]bool{}
 	var visit func(string)
 	visit = func(key string) {
@@ -92,6 +102,9 @@ func (s session) lockBoard(ctx context.Context, boards ...string) error {
 			return
 		}
 		seen[key] = true
+		for _, parent := range parents[key] {
+			visit(parent)
+		}
 		for _, st := range s.def.Boards[key].Stages {
 			if st.Portals != nil {
 				for child := range st.Portals.Open {

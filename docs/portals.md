@@ -57,7 +57,10 @@ prior finance check. An unchanged amount can reuse it. Legal always restarts.
 
 Events include portal.opened, portal.reused, placement.completed and
 portal.completed. History stores branch details with the parent operation.
-Automatic movement based on outcomes is a later feature.
+Optional portals.when.completed.move moves the parent to a permitted stage
+when the wait condition is met. It runs regardless of approval or refusal.
+For example, add `move: decision` beside increment in a fresh copy of the
+contracts example and omit the final manual move. See [automatic moves](actions.md#automatic-moves).
 
 ## Reading progress
 

@@ -57,6 +57,9 @@ func (b Board) validate(p string, all map[string]Schema) error {
 				return invalid(path+".guard", err.Error())
 			}
 		}
+		if stage.When.Exit != nil && stage.When.Exit.Move != "" {
+			return invalid(path+".when.exit.move", "move is not allowed during exit")
+		}
 		if err := stage.When.Enter.validate(path+".when.enter", s, !stage.Entry.Create && !stage.Entry.Attach && !stage.Entry.Portal); err != nil {
 			return err
 		}
@@ -79,5 +82,5 @@ func (b Board) validate(p string, all map[string]Schema) error {
 			}
 		}
 	}
-	return nil
+	return b.automatic(p)
 }

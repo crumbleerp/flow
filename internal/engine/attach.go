@@ -52,7 +52,7 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err = s.write(ctx, rec, patch); err != nil {
 			return err
 		}
-		if err = s.enter(ctx, id, r.board, entry); err != nil {
+		if err = s.arrive(ctx, id, r.board, entry); err != nil {
 			return err
 		}
 		result, err = s.bump(ctx, id)

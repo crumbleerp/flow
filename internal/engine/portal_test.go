@@ -128,3 +128,42 @@ func TestPortalRollback(t *testing.T) {
 		t.Fatal("partial portal commit", err)
 	}
 }
+
+func TestAutomaticReview(t *testing.T) {
+	app, c := workflow(t, "contracts", func(d schema.Definition) {
+		d.Boards["contracts"].Stages[0].When.Enter.Move = "review"
+		d.Boards["contracts"].Stages[1].Portals.When.Completed.Move = "decision"
+		d.Boards["legal"].Stages[0].Portals.When.Completed.Move = "signed"
+		d.Boards["security"].Stages[0].When.Enter.Move = "cleared"
+	})
+	r := contract(t, app)
+	if r.Version != 1 || len(r.Placements) != 2 || r.Placements[0].Review.Branches["legal"].Outcome != "signed" {
+		t.Fatal(r)
+	}
+	r = move(t, app, r, "finance", "verified")
+	if len(r.Placements) != 1 || r.Placements[0].Stage != "decision" || r.Fields["reviews"] != json.Number("1") {
+		t.Fatal(r)
+	}
+	var count int
+	if err := c.QueryRow(t.Context(), "SELECT count(*) FROM flow.history").Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+}
+
+func TestAutomaticGuardRollback(t *testing.T) {
+	app, _ := workflow(t, "contracts", func(d schema.Definition) {
+		d.Boards["contracts"].Stages[1].Portals.When.Completed.Move = "decision"
+		d.Boards["contracts"].Stages[2].Guard = "record.amount > 500"
+	})
+	r := move(t, app, contract(t, app), "contracts", "review")
+	r = move(t, app, r, "security", "cleared")
+	r = move(t, app, r, "legal", "signed")
+	_, err := app.Records("finance").Move(t.Context(), r.ID, flow.Move{Stage: "verified", Version: r.Version})
+	if !errors.Is(err, flow.ErrGuard) {
+		t.Fatal(err)
+	}
+	got, err := app.Get(t.Context(), r.ID)
+	if err != nil || !reflect.DeepEqual(got, r) {
+		t.Fatal(got, err)
+	}
+}

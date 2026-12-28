@@ -14,6 +14,7 @@ import (
 var ErrWaiting = errors.New("waiting for portal completion")
 
 type portalRun struct {
+	moves  []automatic
 	events []string
 	steps  []Fields
 	count  int
@@ -35,6 +36,9 @@ func (s session) leave(ctx context.Context, p Placement, g *schema.Portals) erro
 }
 
 func (s session) enter(ctx context.Context, id ID, board string, st schema.Stage) error {
+	if st.When.Enter.Move != "" {
+		s.run.moves = append(s.run.moves, automatic{board, st.ID, st.When.Enter.Move})
+	}
 	if st.Portals == nil && st.Outcome == "" {
 		return nil
 	}
@@ -176,6 +180,14 @@ func (s session) resolve(ctx context.Context, id, visit ID, g schema.Portals) er
 		return err
 	}
 	effect := g.When.Completed
+	if effect.Move != "" {
+		var m automatic
+		if err = s.QueryRow(ctx, "SELECT p.board,v.stage FROM flow.visits v JOIN flow.placements p ON p.id=v.parent WHERE v.id=$1", visit).Scan(&m.board, &m.from); err != nil {
+			return err
+		}
+		m.to = effect.Move
+		s.run.moves = append(s.run.moves, m)
+	}
 	patch, err := s.effects(ctx, rec, "", false, &effect)
 	if err != nil {
 		return err

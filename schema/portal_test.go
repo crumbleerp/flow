@@ -37,3 +37,17 @@ func TestPortalValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomaticCycle(t *testing.T) {
+	d, err := config.Load("../examples/workflow/contracts.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stages := d.Boards["contracts"].Stages
+	stages[0].When.Enter.Move = "review"
+	stages[1].Portals.When.Completed.Move = "decision"
+	stages[2].When.Enter.Move = "draft"
+	if err = d.Validate(); err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Fatal(err)
+	}
+}

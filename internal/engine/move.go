@@ -46,7 +46,7 @@ type change struct {
 func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 	var result Record
 	err := r.app.run(ctx, func(s session) error {
-		board, ok := s.def.Boards[r.board]
+		_, ok := s.def.Boards[r.board]
 		if !ok {
 			return ErrBoard
 		}
@@ -65,46 +65,16 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if target == "" {
 			target = p.Stage
 		}
-		var values Fields
-		events := []string{"placement.reordered"}
-		if target != p.Stage {
-			from, to := stage(board, p.Stage), stage(board, target)
-			if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
-				return ErrTransition
-			}
-			if err := s.leave(ctx, p, from.Portals); err != nil {
-				return err
-			}
-			if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
-				return err
-			}
-			values, err = s.effects(ctx, current, p.Stage, false, from.When.Exit, &to.When.Enter)
-			if err != nil {
-				return err
-			}
-			events = []string{"stage.exited"}
-			if from.When.Exit != nil {
-				events = append(events, from.When.Exit.Emit...)
-			}
-			events = append(events, "placement.moved", "stage.entered")
-			events = append(events, to.When.Enter.Emit...)
-		}
-		rank, unchanged, err := s.rank(ctx, p, target, input.Position)
+		step, events, err := s.shift(ctx, current, p, target, input.Position)
 		if err != nil {
 			return err
 		}
-		if unchanged {
+		if step == nil {
 			result = current
 			return nil
 		}
-		if err = s.write(ctx, current, values); err != nil {
-			return err
-		}
-		if _, err = s.Exec(ctx, "UPDATE flow.placements SET stage=$2,position=$3::text::numeric WHERE id=$1", p.ID, target, rank); err != nil {
-			return err
-		}
 		if target != p.Stage {
-			if err = s.enter(ctx, id, r.board, stage(board, target)); err != nil {
+			if err = s.arrive(ctx, id, r.board, stage(s.def.Boards[r.board], target)); err != nil {
 				return err
 			}
 		}
@@ -112,13 +82,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if err != nil {
 			return err
 		}
-		after, active := placement(result, r.board)
-		if !active {
-			after = p
-			after.Stage = target
-			after.Position = rank
-		}
-		return s.log(ctx, result, change{id, p, after, values}, events...)
+		return s.log(ctx, result, step, events...)
 	})
 	if err != nil {
 		return Record{}, err
@@ -169,4 +133,54 @@ func (s session) guard(key string, target schema.Stage, fields Fields, creating 
 		return ErrGuard
 	}
 	return nil
+}
+
+func (s session) shift(ctx context.Context, current Record, p Placement, target string, pos Position) (*change, []string, error) {
+	id := current.ID
+	board := s.def.Boards[p.Board]
+	var err error
+	var values Fields
+	events := []string{"placement.reordered"}
+	if target != p.Stage {
+		from, to := stage(board, p.Stage), stage(board, target)
+		if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
+			return nil, nil, ErrTransition
+		}
+		if err := s.leave(ctx, p, from.Portals); err != nil {
+			return nil, nil, err
+		}
+		if err := s.guard(board.Schema, to, current.Fields, false); err != nil {
+			return nil, nil, err
+		}
+		values, err = s.effects(ctx, current, p.Stage, false, from.When.Exit, &to.When.Enter)
+		if err != nil {
+			return nil, nil, err
+		}
+		events = []string{"stage.exited"}
+		if from.When.Exit != nil {
+			events = append(events, from.When.Exit.Emit...)
+		}
+		events = append(events, "placement.moved", "stage.entered")
+		events = append(events, to.When.Enter.Emit...)
+	}
+	rank, unchanged, err := s.rank(ctx, p, target, pos)
+	if err != nil {
+		return nil, nil, err
+	}
+	if unchanged {
+		return nil, nil, nil
+	}
+	if err = s.write(ctx, current, values); err != nil {
+		return nil, nil, err
+	}
+	if _, err = s.Exec(ctx, "UPDATE flow.placements SET stage=$2,position=$3::text::numeric WHERE id=$1", p.ID, target, rank); err != nil {
+		return nil, nil, err
+	}
+
+	after := p
+	after.Stage, after.Position = target, rank
+	if target != p.Stage {
+		after.Review = nil
+	}
+	return &change{id, p, after, values}, events, nil
 }

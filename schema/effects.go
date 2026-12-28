@@ -8,6 +8,7 @@ import (
 )
 
 type Effects struct {
+	Move      string `json:",omitempty"`
 	Set       map[string]any
 	Unset     []string       `json:",omitempty"`
 	Increment map[string]any `json:",omitempty"`

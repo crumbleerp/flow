@@ -23,3 +23,29 @@ and $from.stage for a string where a source is guaranteed. Unknown fields,
 incompatible types and conflicting targets fail validation. Initialize arrays
 and counters explicitly. A missing counter or an invalid final value rolls
 back the command, its history and events. No external handler runs here.
+
+## Automatic moves
+
+An optional move is a single destination stage key. Use when.enter.move
+on a regular stage or portals.when.completed.move on a portal stage.
+Omission leaves movement to the caller. Exit cannot initiate a move.
+For a draft with a permitted route to review, this fragment starts review
+immediately after creating the record.
+
+~~~yaml
+id: draft
+initial: true
+entry: {create: true}
+to: [review]
+when:
+  enter:
+    move: review
+~~~
+
+The compiler rejects cycles, routes blocked at either end, and conflicting
+entry moves on portal stages. The engine drains queued moves after opening
+the full group, in insertion order. The command budget is 128 total portal
+branches and automatic moves. Each destination guard sees prior effects.
+A failed guard aborts the entire command, including the triggering child
+completion. Automatic moves share the same record version, history entry
+and outbox operation. Use a decision stage to evaluate business outcomes.
