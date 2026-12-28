@@ -17,37 +17,85 @@
 
 ## Try Flow
 
-Flow compiles YAML and applies [transactional PostgreSQL migrations](docs/migrations.md), including field renames, backfills and stage transfers.
-[Embedded Go](docs/records.md) supports record lifecycle, movement and manual order. [Portals](docs/portals.md) support nested and parallel reviews. [Relations](docs/relations.md) connect independent tasks and dependencies. [Identity and permissions](docs/access.md) apply to records and [event subscriptions](docs/events.md) in Go and the CLI. [GraphQL](docs/graphql.md) generates a permission-aware schema from the active configuration. [Discussions](docs/discussion.md) support threaded comments and reactions. [Attachments](docs/attachments.md) use optional S3 storage for direct card files and private message media. The [TypeScript SDK and Nuxt module](docs/clients.md) use session introspection and support build-time types in Nuxt.
+### Docker Compose
 
-With Go 1.26.3 or later, validate the included sales workflow offline.
-
-~~~sh
-go run ./cmd/flow validate -c examples/sales/flow.yaml
-~~~
-
-The [board](examples/sales/flow.yaml) references a [lead schema](examples/sales/schemas/lead.yaml).
-Its processing stage declares two destinations and a shared status change.
-
-~~~yaml
-- id: processing
-  from: [queue]
-  to: [accepted, rejected]
-  when:
-    enter:
-      set: {status: processing}
-~~~
-
-To preview the database layout, set `FLOW_DATABASE_URL` for a dedicated
-PostgreSQL 18 database and run the [CLI](docs/cli.md).
+From a fresh checkout, start the [sales workflow](examples/sales/access.yaml)
+with Docker Compose v2 or later. The [Compose file](compose.yaml) starts
+PostgreSQL 18, applies the YAML once the database is ready, then starts
+GraphQL on `127.0.0.1:8080`. No Go installation or S3 bucket is required.
 
 ~~~sh
-go run ./cmd/flow migrate plan -c examples/sales/flow.yaml
-go run ./cmd/flow migrate apply -c examples/sales/flow.yaml
+git clone https://github.com/crumbleerp/flow.git
+cd flow
+(umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+docker compose up -d --wait
+docker compose exec flow /flow records create sales --set name=Alex
 ~~~
 
-Read the [YAML reference](docs/configuration.md) and
-[migration limits](docs/migrations.md) before applying changes.
+Keep the generated password for subsequent starts. If GHCR requires a login,
+use the [public release image](#load-the-release-image) and rerun Compose.
+
+Issue a read-only session and query the card with curl and jq.
+
+~~~sh
+token=$(docker compose exec -T flow /flow identities login demo --assign reader | jq -er .secret)
+curl -fsS http://127.0.0.1:8080/graphql \
+  -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -d '{"query":"{ list_sales { stage fields { name status } } }"}'
+~~~
+
+Expect Alex in `queue` with status `pending`. Run `docker compose down` to
+stop the services and keep the database volume. Run `docker compose up -d --wait`
+to start again. Review [migration limits](docs/migrations.md) before changing
+the YAML.
+
+### Docker with an existing database
+
+Use a dedicated PostgreSQL 18 database reachable from inside the container.
+Export `FLOW_DATABASE_URL` in your shell first. Run from the repository root
+with port 8080 free.
+
+~~~sh
+image=${FLOW_IMAGE:-ghcr.io/crumbleerp/flow:v0.1.0}
+docker run --rm -e FLOW_DATABASE_URL -v "$PWD/examples:/examples:ro" "$image" \
+  migrate apply -c /examples/sales/access.yaml
+docker run -d --name flow --read-only -p 127.0.0.1:8080:8080 \
+  -e FLOW_DATABASE_URL "$image"
+docker exec flow /flow migrate status
+~~~
+
+#### Load the release image
+
+With Docker's containerd image store, load the same multi-platform image
+from [GitHub Releases](https://github.com/crumbleerp/flow/releases/tag/v0.1.0).
+Run from the checkout, then retry the startup commands in the same shell.
+
+~~~sh
+base=https://github.com/crumbleerp/flow/releases/download/v0.1.0
+curl -fsSL "$base/flow.oci.tar" -o flow.oci.tar
+curl -fsSL "$base/SHA256SUMS" | grep ' flow.oci.tar$' | shasum -a 256 -c -
+id=$(docker load -i flow.oci.tar | sed -n 's/^Loaded image ID: //p')
+docker tag "$id" flow:local
+export FLOW_IMAGE=flow:local
+~~~
+
+### Configuration
+
+| Variable | Where to set it | Purpose |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | Compose `.env` | Required for the bundled database. Use a URL-safe password. |
+| `FLOW_IMAGE` | Compose or shell | Optional image override. Defaults to `ghcr.io/crumbleerp/flow:v0.1.0`. |
+| `FLOW_DATABASE_URL` | Flow | Required PostgreSQL URI. Compose builds it from the database password. |
+| `FLOW_S3_ACCESS_KEY`, `FLOW_S3_SECRET_KEY` | Flow | Set both for S3 attachments. Leave both unset otherwise. |
+| `FLOW_S3_SESSION_TOKEN` | Flow | Optional token for temporary S3 credentials. |
+| `FLOW_API_KEY` | Scoped CLI calls only | Leave unset for server startup and migrations. HTTP clients send a Bearer token. |
+
+For [attachments](docs/attachments.md), change the migration command to use
+[files.yaml](examples/sales/files.yaml). Set `storage.s3.bucket`, `region`,
+optional `prefix` and an endpoint reachable by both Flow and clients.
+Compose passes through exported S3 credentials. For standalone Docker add
+`-e FLOW_S3_ACCESS_KEY -e FLOW_S3_SECRET_KEY` and, if needed,
+`-e FLOW_S3_SESSION_TOKEN` to the server command. Keep credentials out of YAML.
 
 ## One record, multiple workflows
 
@@ -87,6 +135,9 @@ go test ./internal/e2e -run '^$' -bench '^BenchmarkHTTP$' -cpu=8 -benchtime=200x
 See [test setup and methodology](docs/testing.md) and the [benchmark queries](internal/e2e/benchmark_test.go).
 
 ## Explore the design
+
+- [Embedded Go](docs/records.md), [GraphQL](docs/graphql.md) and [TypeScript and Nuxt](docs/clients.md) cover application integration.
+- [Portals](docs/portals.md) and [relations](docs/relations.md) explain parallel workflows and subtasks.
 
 - [Events](docs/events.md) covers cursor replay, Go handlers and durable subscriptions.
 - [CLI](docs/cli.md#events) shows how to follow a workflow in the terminal.
