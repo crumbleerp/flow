@@ -77,7 +77,7 @@ func New() *cobra.Command {
 			return nil
 		}})
 	}
-	root.AddCommand(serve(), migrate, records(), relations(), comments(), events(), keys(), identities())
+	root.AddCommand(serve(), migrate, records(), relations(), comments(), files(), events(), keys(), identities())
 	return root
 }
 

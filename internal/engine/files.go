@@ -174,6 +174,39 @@ func (a *App) Files(ctx context.Context, record, after ID, limit int) ([]File, e
 	return out, nil
 }
 
+func (s session) visibleFile(ctx context.Context, id ID) (ownedFile, error) {
+	if s.def.Storage == nil {
+		return ownedFile{}, ErrDisabled
+	}
+	f, err := s.file(ctx, id)
+	if err != nil {
+		return ownedFile{}, err
+	}
+	if !f.ready || f.scope.Type != "card" && f.comment == "" {
+		return ownedFile{}, ErrMissing
+	}
+	if _, _, err = s.owner(ctx, f.scope, false); err != nil {
+		return ownedFile{}, err
+	}
+	return f, nil
+}
+
+func (a *App) File(ctx context.Context, id ID) (File, error) {
+	var out File
+	err := a.run(ctx, func(s session) error {
+		f, err := s.visibleFile(ctx, id)
+		if err != nil {
+			return err
+		}
+		out = f.File
+		return nil
+	})
+	if err != nil {
+		return File{}, err
+	}
+	return out, nil
+}
+
 func (a *App) Download(ctx context.Context, id ID) (Ticket, error) {
 	var out Ticket
 	err := a.run(ctx, func(s session) error {
@@ -181,14 +214,8 @@ func (a *App) Download(ctx context.Context, id ID) (Ticket, error) {
 		if err != nil {
 			return err
 		}
-		f, err := s.file(ctx, id)
+		f, err := s.visibleFile(ctx, id)
 		if err != nil {
-			return err
-		}
-		if !f.ready || f.scope.Type != "card" && f.comment == "" {
-			return ErrMissing
-		}
-		if _, _, err = s.owner(ctx, f.scope, false); err != nil {
 			return err
 		}
 		out.ID = f.ID

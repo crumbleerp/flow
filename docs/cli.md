@@ -208,3 +208,23 @@ or replies:UUID. List accepts --after UUID and --limit 1–1000 (default 100).
 Post and edit require exactly one of --text and --content. Edit and delete
 take a message ID and --version. React and unreact take an ID and --symbol.
 Pin, unpin, resolve and reopen take a root ID. See [thread rules](discussion.md).
+
+## Files
+
+~~~sh
+ticket=$(flow files upload "card:$record" --name notes.txt --type text/plain --size 5)
+printf hello | curl -fsS -X PUT -H 'Content-Type: text/plain' --data-binary @- "$(jq -r .url <<<"$ticket")"
+id=$(jq -r .id <<<"$ticket")
+flow files confirm "$id"
+flow files get "$id"
+flow files list "$record" --limit 10
+flow files download "$id"
+flow files delete "$id"
+~~~
+
+Protect ticket output and command logs. For messages replace card:UUID with
+the exact comment scope and post the confirmed UUID in --content. Get reads
+metadata, download signs a GET URL. List accepts --after UUID and --limit
+1–1000 (default 100). Delete is for direct card files. Edit or delete a
+comment to detach its media. Schedule `flow files cleanup --limit 100`
+without FLOW_API_KEY on a trusted host. See [S3 setup](attachments.md).
