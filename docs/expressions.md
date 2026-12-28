@@ -1,0 +1,40 @@
+# Expressions
+
+**Implemented in Go.** Compile against the applied record schema and evaluate
+on its decoded Fields. Expressions have no side effects. They cannot call
+user code. The compiler checks every branch, including unreachable conditions.
+
+~~~go
+predicate, err := expression.Compile(
+    "record.amount >= 5000 && record.verified",
+    definition.Schemas["lead"].Types(),
+)
+if err != nil {
+    return err
+}
+matches, err := predicate.Match(record.Fields)
+~~~
+
+Use ASCII record keys, JSON double-quoted strings, true, false and signed
+decimal literals without exponents. Lists contain literals of a single type.
+The result must be boolean. Precedence from highest to lowest is parentheses
+and calls, !, comparisons and membership, &&, then ||. No chained comparisons.
+Invalid input reports a one-based UTF-8 byte offset. Maximum 16 KiB and 512 tokens.
+
+| Form | Semantics |
+| --- | --- |
+| == and != | Equal types only. Numbers compare by value. Email and enum use strings. |
+| <, <=, >, >= | Numbers or case-sensitive strings in UTF-8 byte order. |
+| in, not in | Test a scalar against a list or matching array field. Empty lists are valid. |
+| exists(record.key) | Present, including false, zero and empty values. |
+| empty(value) | Present string or array of length zero. |
+| length(value) | Unicode code points or array elements. |
+| contains(value, item) | Substring or array membership. |
+| startsWith(value, prefix) | Literal string prefix. |
+
+A missing comparison operand makes the comparison false, including != and
+not in. Missing boolean fields are false in logical contexts. Negation inverts
+that result. A missing length stays absent. Use exists for presence checks.
+Date, timestamp, object and reference fields support presence checks only.
+Array length and emptiness work for every item type. A typo such as
+`true || record.amunt > 0` fails before evaluation.
