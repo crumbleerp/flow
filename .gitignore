@@ -8,3 +8,5 @@
 /sdk/**/dist/
 /sdk/**/.nuxt/
 /sdk/**/.output/
+
+/dist/

@@ -16,9 +16,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var version = "dev"
+
 func New() *cobra.Command {
 	var file string
-	root := &cobra.Command{Use: "flow", Short: "Compile and migrate Flow workflows", SilenceUsage: true, SilenceErrors: true}
+	root := &cobra.Command{Use: "flow", Version: version, Short: "Compile and migrate Flow workflows", SilenceUsage: true, SilenceErrors: true}
 	root.SetOut(os.Stdout)
 	root.SetErr(os.Stderr)
 	root.CompletionOptions.DisableDefaultCmd = true

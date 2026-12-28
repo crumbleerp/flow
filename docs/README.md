@@ -7,6 +7,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | --- | --- |
 | [CLI](cli.md) | Build, validate, plan and apply |
 | [End-to-end checks](testing.md) | Run the packaged CLI and server against isolated databases |
+| [Distribution](releases.md) | Versioned archives and non-root Docker images |
 | [GraphQL](graphql.md) | Authenticated HTTP, introspection, typed queries and mutations |
 | [Records](records.md) | Embedded creation, applied defaults and active placements |
 | [Relations](relations.md) | Subtasks, dependencies and custom link kinds |
