@@ -97,3 +97,30 @@ flow records list sales --stage queue \
 Repeat --where to require all [expressions](expressions.md). Repeat --order
 to sort by additional keys. Use --order=-field for descending order. Both flags
 are optional. See [query limits](records.md#query-builder).
+
+## Events
+
+~~~sh
+flow events list --name 'stage.*' --board sales --after 0 --limit 20
+flow events watch --name 'contract.reviewed'
+flow events watch --name 'stage.entered' --board sales --stage accepted \
+  --consumer sales-export --after 0
+~~~
+
+Both commands use FLOW_DATABASE_URL. See [events](events.md) for envelope
+fields and delivery semantics. Quote wildcards in the shell.
+
+| Flag | Type and default | Behavior |
+| --- | --- | --- |
+| --name | String, * | Exact dotted event name, prefix.* or all. |
+| --board, --stage | Optional keys | Select a location at emission. |
+| --record, --placement, --visit | Optional UUIDs | Select a shared record, placement or portal group. |
+| --after | Nonnegative integer | Exclusive cursor. List defaults to zero. Watch defaults to the current tail. Explicit zero replays before following. |
+| --limit | List only, integer 1–1000, default 100 | Maximum entries in the JSON array. |
+| --consumer | Watch only, optional name | Resume an existing durable reader or create one at the requested position. |
+
+Watch writes one JSON object per line. Ctrl-C cancels the listener. A named
+reader acknowledges after writing a line successfully. This does not confirm
+downstream processing in a pipe. A failed output stops the reader. Restart
+with the same consumer and filter to resume. For acknowledgement after
+business processing use the Go handler API.

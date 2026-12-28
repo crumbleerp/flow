@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
+
 	"strings"
 
 	"github.com/crumbleerp/flow"
@@ -103,12 +103,8 @@ type action func(context.Context, *flow.App, string) (any, error)
 
 func command(use, short string, run action) *cobra.Command {
 	return &cobra.Command{Use: use, Short: short, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		url := os.Getenv("FLOW_DATABASE_URL")
-		if url == "" {
-			return errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
-		}
 		ctx := cmd.Context()
-		app, err := flow.Open(ctx, url)
+		app, err := open(ctx)
 		if err != nil {
 			return err
 		}

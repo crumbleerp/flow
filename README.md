@@ -61,6 +61,9 @@ The application supplies the interface and handles domain events.
 
 ## Explore the design
 
+- [Events](docs/events.md) covers cursor replay, Go handlers and durable subscriptions.
+- [CLI](docs/cli.md#events) shows how to follow a workflow in the terminal.
+
 - [Architecture](docs/design.md) covers shared records, placements and transactions.
 - [Workflows](docs/workflow.md) describes stages, transitions, conditions and portals.
 - [Access](docs/access.md) explains identities, roles and permissions.

@@ -2,10 +2,12 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 
+	"github.com/crumbleerp/flow"
 	"github.com/crumbleerp/flow/config"
 	"github.com/crumbleerp/flow/internal/migration"
 	"github.com/jackc/pgx/v5"
@@ -72,6 +74,14 @@ func New() *cobra.Command {
 			return nil
 		}})
 	}
-	root.AddCommand(migrate, records())
+	root.AddCommand(migrate, records(), events())
 	return root
+}
+
+func open(ctx context.Context) (*flow.App, error) {
+	url := os.Getenv("FLOW_DATABASE_URL")
+	if url == "" {
+		return nil, errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
+	}
+	return flow.Open(ctx, url)
 }
