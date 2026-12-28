@@ -34,7 +34,10 @@ type Placement struct {
 	Position string  `json:"position"`
 }
 
-type App struct{ pool *pgxpool.Pool }
+type App struct {
+	pool      *pgxpool.Pool
+	listeners listeners
+}
 type Records struct {
 	app   *App
 	board string
@@ -58,9 +61,8 @@ func Open(ctx context.Context, url string) (*App, error) {
 		pool.Close()
 		return nil, errors.New("could not connect to PostgreSQL")
 	}
-	return &App{pool}, nil
+	return &App{pool: pool, listeners: listeners{active: map[*Subscription]struct{}{}}}, nil
 }
-func (a *App) Close()                       { a.pool.Close() }
 func (a *App) Records(board string) Records { return Records{a, board} }
 
 type session struct {

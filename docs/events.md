@@ -47,3 +47,58 @@ use the old location. Movement, entry and entry effects use the destination.
 Opening identifies the child board. Group completion identifies the parent.
 A rejected command or unchanged reorder emits nothing. The stream retains
 events indefinitely. There is no automatic retention or public endpoint yet.
+
+## Live handlers
+
+~~~go
+sub, err := app.On(ctx, "contract.reviewed", func(ctx context.Context, e flow.Event) error {
+    return notify(ctx, e.ID, e.Record)
+})
+if err != nil {
+    return err
+}
+defer sub.Close()
+return sub.Wait()
+~~~
+
+On registers synchronously and follows new matching commits. Each handler
+runs serially in its own subscription goroutine outside the write transaction.
+Use the supplied context and return nil to acknowledge. A handler can read
+or write through the same app. Avoid triggering a loop with its own writes.
+Use Wait to observe a terminal error. Cancel the context to stop from inside
+a handler. Call Close from outside the handler as it waits for shutdown.
+App.Close cancels all subscriptions and waits for cooperative handlers.
+
+## Durable handlers
+
+~~~go
+start := flow.Cursor(0)
+sub, err := app.Subscribe(ctx, flow.Subscribe{
+    Consumer: "billing",
+    Filter: flow.Filter{Name: "stage.entered", Board: "sales", Stage: "accepted"},
+    After: &start,
+    Attempts: 5,
+}, handle)
+~~~
+
+| Option | Type and default | Behavior |
+| --- | --- | --- |
+| Filter | Required flow.Filter | Same matching rules as replay. |
+| Consumer | Optional string, empty for ephemeral | Stable name, 1–128 ASCII characters starting with a letter or digit, then letters, digits, dots, dashes or underscores. |
+| After | Optional *flow.Cursor, default current tail | Initial exclusive position. Use a pointer to zero for full replay. Negative or future cursors fail. An existing consumer resumes at its own saved cursor. |
+| Attempts | Integer, zero selects 4 | 1–100 total calls per event. Backoff starts at 100 ms, doubles up to 5 s. |
+
+A named consumer has one active owner. A second owner gets ErrConsumerBusy.
+Changing a saved filter returns ErrConsumerFilter. Choose another name to
+replay independently. A handler error blocks only its subscription. After
+the last attempt Wait returns an error wrapping the cause. Reopen the same
+consumer to retry from its last acknowledgement. A disconnect also stops
+the listener. The host is responsible for restarting it.
+
+Delivery is at least once for durable consumers. A crash between an external
+effect and saving its cursor can repeat the effect. Deduplicate by event ID.
+Use a separate consumer per independent integration. Each subscription
+uses one dedicated PostgreSQL session outside the application pool. Use a
+direct or session-pooled connection. PostgreSQL LISTEN wakes readers.
+Notifications carry no data. The committed outbox is polled at least every
+five seconds when idle to recover missed notifications.

@@ -47,7 +47,7 @@ Get excludes archived and deleted records. Missing records return ErrMissing.
 
 The transaction creates both record rows, appends a placement and stores
 history with ordered record.created, placement.created and stage.entered events.
-A failed write rolls back the entire command. Event delivery is pending.
+A failed write rolls back the entire command. See [events](events.md) for delivery.
 
 ## Moving a placement
 

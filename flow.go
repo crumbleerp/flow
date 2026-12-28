@@ -15,14 +15,17 @@ func Open(ctx context.Context, url string) (*App, error) {
 }
 
 type (
-	Event   = event.Event
-	Filter  = event.Filter
-	Cursor  = event.Cursor
-	Review  = engine.Review
-	Branch  = engine.Branch
-	App     = engine.App
-	Records = engine.Records
-	Query   = engine.Query
+	Subscription = engine.Subscription
+	Subscribe    = event.Options
+	Handler      = event.Handler
+	Event        = event.Event
+	Filter       = event.Filter
+	Cursor       = event.Cursor
+	Review       = engine.Review
+	Branch       = engine.Branch
+	App          = engine.App
+	Records      = engine.Records
+	Query        = engine.Query
 
 	ID        = engine.ID
 	Fields    = engine.Fields
@@ -39,14 +42,16 @@ type (
 )
 
 var (
-	ErrWaiting    = engine.ErrWaiting
-	ErrGuard      = engine.ErrGuard
-	ErrMissing    = engine.ErrMissing
-	ErrConflict   = engine.ErrConflict
-	ErrEntry      = engine.ErrEntry
-	ErrBoard      = engine.ErrBoard
-	ErrMigration  = engine.ErrMigration
-	ErrPosition   = engine.ErrPosition
-	ErrTransition = engine.ErrTransition
-	ErrState      = engine.ErrState
+	ErrConsumerBusy   = engine.ErrConsumerBusy
+	ErrConsumerFilter = engine.ErrConsumerFilter
+	ErrWaiting        = engine.ErrWaiting
+	ErrGuard          = engine.ErrGuard
+	ErrMissing        = engine.ErrMissing
+	ErrConflict       = engine.ErrConflict
+	ErrEntry          = engine.ErrEntry
+	ErrBoard          = engine.ErrBoard
+	ErrMigration      = engine.ErrMigration
+	ErrPosition       = engine.ErrPosition
+	ErrTransition     = engine.ErrTransition
+	ErrState          = engine.ErrState
 )

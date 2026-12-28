@@ -39,7 +39,21 @@ type Filter struct {
 
 var pattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*(\.\*)?$`)
 
+var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var key = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+
 func (f Filter) Validate() error {
+	for _, id := range []ID{f.Record, f.Visit, f.Placement} {
+		if id != "" && !uuid.MatchString(string(id)) {
+			return errors.New("expected a UUID in event filter")
+		}
+	}
+	for _, k := range []string{f.Board, f.Stage} {
+		if k != "" && !key.MatchString(k) {
+			return errors.New("expected a board or stage key in event filter")
+		}
+	}
+
 	if f.Name != "*" && (!pattern.MatchString(f.Name) || !strings.Contains(f.Name, ".")) {
 		return errors.New("expected a dotted event name, prefix.* or *")
 	}

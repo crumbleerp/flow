@@ -183,5 +183,9 @@ func (s session) log(ctx context.Context, r Record, changes any, events ...strin
  SELECT $1,n,item->>'name',$2,batch.base+n,item->>'board',item->>'stage',
  (item->>'placement')::uuid,(item->>'visit')::uuid
  FROM batch,jsonb_array_elements($3::jsonb) WITH ORDINALITY AS e(item,n)`, op, changes, s.run.events)
+	if err != nil {
+		return err
+	}
+	_, err = s.Exec(ctx, "NOTIFY flow_events")
 	return err
 }

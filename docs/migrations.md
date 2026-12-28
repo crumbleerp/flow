@@ -52,7 +52,7 @@ The upgrade creates placement, history and outbox storage without duplicating
 the configuration revision. Each record may have one unfinished placement
 per board. Positions are unique within an active board stage. Completed rows
 keep their local data and position. Each record version has one history entry.
-Its UUID groups ordered outbox events. Delivery workers are planned.
+Its UUID groups ordered outbox events. See [subscriptions](events.md#durable-handlers) for delivery.
 
 ## Engine revision 3
 
