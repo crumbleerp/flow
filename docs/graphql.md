@@ -1,6 +1,6 @@
 # GraphQL
 
-Mount the embedded HTTP handler on a trusted host connected to a migrated
+Run [flow serve](cli.md#graphql-server) or mount the embedded HTTP handler on a trusted host connected to a migrated
 Flow database. See [access](access.md) for issuing session keys. The server
 reads the applied configuration from PostgreSQL on every request. Editing
 a local YAML file only takes effect after a successful migration.
@@ -139,3 +139,25 @@ uses the EventBoard enum, stage and field use string keys, record, placement
 and visit use UUIDs. Filters combine with AND. Field selects field.changed.
 Other event fields include operation, ordinal, actor, created, board, placement
 and visit. Restricted payloads contain at most a visible changed field name.
+
+## Local walkthrough
+
+Apply examples/sales/access.yaml and run flow serve in one terminal. In a
+second trusted shell with the same FLOW_DATABASE_URL and no FLOW_API_KEY,
+issue a test session and inspect the schema. Keep tokens out of logs.
+
+~~~sh
+token=$(flow identities login example --assign manager | jq -er .secret)
+curl -sS http://127.0.0.1:8080/graphql \
+  -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  --data '{"query":"{ revision __schema { queryType { fields { name } } } }"}'
+
+curl -sSN http://127.0.0.1:8080/graphql \
+  -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -H 'Accept: text/event-stream' \
+  --data '{"query":"subscription { events(board: sales) { cursor name stage } }"}'
+~~~
+
+Create a sales lead from another terminal. The stream shows the committed
+events. Stop curl and unset token when finished. The manager predicate hides
+leads with amount greater than or equal to 1000.

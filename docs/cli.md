@@ -161,3 +161,17 @@ Use comma-separated role lists. Only login accepts an issuer credential.
 Other management operations require host access. A trusted host can bootstrap
 a direct administrative session with flow identities login EXTERNAL --assign
 admin. A service attempting the same operation receives permission denied.
+
+## GraphQL server
+
+~~~sh
+flow migrate apply -c examples/sales/access.yaml
+flow serve --listen 127.0.0.1:8080
+~~~
+
+Serve uses FLOW_DATABASE_URL and the applied configuration. It refuses to
+start with FLOW_API_KEY set or a missing migration. Clients supply individual
+session keys. The optional --listen flag defaults to 127.0.0.1:8080. Only
+POST /graphql is mounted. For remote use terminate TLS at the reverse proxy
+and disable response buffering for [subscriptions](graphql.md#events-and-subscriptions).
+SIGINT and SIGTERM cancel streams and allow five seconds for shutdown.
