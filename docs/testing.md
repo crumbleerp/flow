@@ -19,3 +19,23 @@ concurrent writes. For the attachment round trip set FLOW_TEST_S3 to an
 isolated Moto endpoint with a bucket named flow and set FLOW_S3_ACCESS_KEY
 and FLOW_S3_SECRET_KEY to test credentials. The test transfers real bytes
 and leaves test objects in the disposable bucket. CI provisions Moto.
+
+## HTTP benchmark
+
+Use the [README command](../README.md#benchmarks) with a dedicated local
+PostgreSQL 18 server. A skipped run produces no BenchmarkHTTP rows.
+The client runs in the test process. The server runs in a separate
+unmodified process built with the current Go toolchain. Each case uses
+a fresh database with 10,000 synthetic records, one active queue placement
+per lead, amounts 1 through 10,000 and alternating verification flags.
+Setup inserts directly and analyzes the tables. No historical events are
+seeded. Measured writes use normal transactions, history and outbox.
+
+Single-client cases use five warm-ups and persistent connections. Each
+sample includes the full request, decoding and result checks. Percentiles
+are nearest ranks. ParallelGet uses Go RunParallel with eight workers at
+-cpu=8, one shared client and a single warm-up. Its requests per second
+measure aggregate throughput. The cases use an admin session. Role-specific
+predicates, additional workflows and network hops can change the results.
+The README reports each metric's median across the three runs. Compare
+changes on the same machine with the same database and sampling settings.

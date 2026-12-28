@@ -59,6 +59,33 @@ finishes its review.
 Flow is designed for a single tenant per instance, with PostgreSQL for persistence.
 The application supplies the interface and handles domain events.
 
+## Benchmarks
+
+Authenticated GraphQL over loopback HTTP, including JSON encoding, server
+execution, PostgreSQL and response decoding. Each case starts with 10,000
+leads in one queue. Times are milliseconds per request with one client.
+
+| Operation | p50 | p95 | p99 | Requests/s |
+| --- | ---: | ---: | ---: | ---: |
+| Read one card | 2.01 | 3.22 | 4.10 | 450 |
+| First 20 cards in a stage | 2.57 | 3.82 | 4.43 | 360 |
+| First 100 cards in board order | 3.92 | 5.52 | 6.73 | 241 |
+| Filter by amount and verification, sort by amount, return 50 | 9.92 | 12.65 | 20.86 | 96 |
+| Create a card | 3.43 | 4.94 | 5.93 | 271 |
+| Edit a card with version checking | 3.71 | 5.78 | 8.77 | 246 |
+
+Eight concurrent readers reached **1,052 requests/s** for the same card.
+Each column reports the median of three runs of 200 requests. Apple M4,
+macOS arm64, Go 1.26.3, PostgreSQL 18.7 in Docker Desktop. These local
+measurements exclude TLS, WAN latency and cold starts.
+
+~~~sh
+# Set FLOW_TEST_DATABASE_URL to a disposable PostgreSQL 18 server with CREATEDB.
+go test ./internal/e2e -run '^$' -bench '^BenchmarkHTTP$' -cpu=8 -benchtime=200x -count=3
+~~~
+
+See [test setup and methodology](docs/testing.md) and the [benchmark queries](internal/e2e/benchmark_test.go).
+
 ## Explore the design
 
 - [Events](docs/events.md) covers cursor replay, Go handlers and durable subscriptions.
