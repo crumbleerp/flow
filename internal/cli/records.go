@@ -1,0 +1,100 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/crumbleerp/flow"
+	"github.com/spf13/cobra"
+)
+
+func records() *cobra.Command {
+	group := &cobra.Command{Use: "records", Short: "Manage records in the applied configuration"}
+	var createStage, board, before, after string
+	var sets []string
+	var list flow.List
+	var move flow.Move
+	create := command("create BOARD", "Create a record and its first placement", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		fields, err := parseFields(sets)
+		if err != nil {
+			return nil, err
+		}
+		return a.Records(arg).Create(ctx, flow.Create{Stage: createStage, Fields: fields})
+	})
+	create.Flags().StringArrayVar(&sets, "set", nil, "field=value (plain text or JSON literal), repeatable")
+	create.Flags().StringVar(&createStage, "stage", "", "creation stage (defaults to initial)")
+	get := command("get ID", "Read a record and its active placements", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		return a.Get(ctx, flow.ID(arg))
+	})
+	read := command("list BOARD", "List active records in board order", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		return a.Records(arg).List(ctx, list)
+	})
+	read.Flags().StringVar(&list.Stage, "stage", "", "filter by stage")
+	read.Flags().IntVar(&list.Limit, "limit", 100, "maximum records (1-1000)")
+	shift := command("move ID", "Move or reorder a placement", func(ctx context.Context, a *flow.App, arg string) (any, error) {
+		if board == "" || move.Version < 1 {
+			return nil, errors.New("provide --board and a positive --version")
+		}
+		move.Position.Before = flow.ID(before)
+		move.Position.After = flow.ID(after)
+		return a.Records(board).Move(ctx, flow.ID(arg), move)
+	})
+	shift.Flags().StringVar(&board, "board", "", "board key (required)")
+	shift.Flags().Int64Var(&move.Version, "version", 0, "expected record version (required)")
+	shift.Flags().StringVar(&move.Stage, "to", "", "destination stage")
+	shift.Flags().StringVar(&before, "before", "", "destination placement ID to precede")
+	shift.Flags().StringVar(&after, "after", "", "destination placement ID to follow")
+	shift.Flags().StringVar(&move.Position.Edge, "edge", "", "first or last")
+	shift.MarkFlagsMutuallyExclusive("before", "after", "edge")
+	group.AddCommand(create, get, read, shift)
+	return group
+}
+
+type action func(context.Context, *flow.App, string) (any, error)
+
+func command(use, short string, run action) *cobra.Command {
+	return &cobra.Command{Use: use, Short: short, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		url := os.Getenv("FLOW_DATABASE_URL")
+		if url == "" {
+			return errors.New("set FLOW_DATABASE_URL to a migrated Flow database")
+		}
+		ctx := cmd.Context()
+		app, err := flow.Open(ctx, url)
+		if err != nil {
+			return err
+		}
+		defer app.Close()
+		result, err := run(ctx, app, args[0])
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+	}}
+}
+
+func parseFields(sets []string) (flow.Fields, error) {
+	fields := flow.Fields{}
+	for _, pair := range sets {
+		k, v, ok := strings.Cut(pair, "=")
+		if !ok || k == "" {
+			return nil, errors.New("expected --set field=value")
+		}
+		if _, dup := fields[k]; dup {
+			return nil, fmt.Errorf("duplicate field %s", k)
+		}
+		var value any = v
+		if json.Valid([]byte(v)) {
+			d := json.NewDecoder(strings.NewReader(v))
+			d.UseNumber()
+			if err := d.Decode(&value); err != nil {
+				return nil, err
+			}
+		}
+		fields[k] = value
+	}
+	return fields, nil
+}

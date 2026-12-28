@@ -33,3 +33,28 @@ export FLOW_DATABASE_URL=postgres://localhost/flow
 See [migration limits](migrations.md) before changing an existing definition.
 For example, removing an indexed field first fails offline validation. Removing
 both the field and its index then fails the migration safety check.
+
+## Trusted record commands
+
+These commands use FLOW_DATABASE_URL and the committed configuration.
+They ignore local YAML. Run with trusted database credentials only.
+Success prints JSON. Use the returned record id and version for a move.
+
+~~~sh
+flow records create sales --set name=Alex --set amount=100 --set verified=false
+flow records list sales --stage queue --limit 20
+flow records get "$id"
+flow records move "$id" --board sales --version 1 --to processing
+flow records move "$id" --board sales --version 2 --edge first
+~~~
+
+- create accepts an optional --stage or uses the initial stage. Repeat --set
+  for distinct fields. JSON literals keep their types. Other input is text.
+  To keep numeric-looking text, use `--set 'name="123"'`.
+- list returns the selected placement per record. Filter with --stage.
+  The default limit is 100, maximum 1000. get returns all active placements.
+- move requires --board and --version. Omit --to for a reorder.
+  Use one of --before or --after with a placement ID, or --edge first or last.
+  A stale version fails. Read the current record before deciding whether to retry.
+
+See [records](records.md) for input rules and transaction boundaries.

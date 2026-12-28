@@ -72,6 +72,6 @@ func New() *cobra.Command {
 			return nil
 		}})
 	}
-	root.AddCommand(migrate)
+	root.AddCommand(migrate, records())
 	return root
 }

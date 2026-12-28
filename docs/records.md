@@ -88,3 +88,11 @@ a transaction lock. Numeric midpoint ranks allow insertion between neighbors.
 An unchanged order retains the version. A changed order emits only
 placement.reordered. Neither case replays entry assignments. A cross-stage
 move uses the destination order and normal stage effects in one transaction.
+
+## Board reads
+
+Records.List(ctx, flow.List{}) returns active records in stage declaration
+order then numeric position order. Stage is an optional string filter.
+Limit is an integer, zero selects 100, valid explicit sizes are 1 through
+1000. Each result includes just the requested placement. Use Get to see all.
+This first bounded read does not implement the planned query builder.

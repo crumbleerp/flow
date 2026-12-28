@@ -1,0 +1,67 @@
+package flow
+
+import (
+	"context"
+	"errors"
+	"maps"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type List struct {
+	Stage string
+	Limit int
+}
+
+// List reads a board in YAML stage order and numeric placement order.
+func (r Records) List(ctx context.Context, in List) ([]Record, error) {
+	if in.Limit == 0 {
+		in.Limit = 100
+	}
+	if in.Limit < 1 || in.Limit > 1000 {
+		return nil, errors.New("limit must be between 1 and 1000")
+	}
+	records := []Record{}
+	err := r.app.run(ctx, func(s session) error {
+		b, ok := s.def.Boards[r.board]
+		if !ok {
+			return ErrBoard
+		}
+		if in.Stage != "" && stage(b, in.Stage).ID == "" {
+			return ErrMissing
+		}
+		var ids []string
+		for _, st := range b.Stages {
+			ids = append(ids, st.ID)
+		}
+		table := pgx.Identifier{"data", b.Schema}.Sanitize()
+		rows, err := s.Query(ctx, `SELECT r.id::text,r.version,to_jsonb(d)-'id'-'schema',p.id::text,p.stage,p.position::text
+   FROM flow.placements p JOIN flow.records r ON r.id=p.record JOIN `+table+` d ON d.id=r.id
+   WHERE p.board=$1 AND ($2='' OR p.stage=$2) AND p.completed IS NULL
+   AND r.archived IS NULL AND r.deleted IS NULL
+   ORDER BY array_position($3::text[],p.stage),p.position,p.id LIMIT $4`, r.board, in.Stage, ids, in.Limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			rec := Record{Schema: b.Schema}
+			p := Placement{Board: r.board}
+			var raw []byte
+			if err := rows.Scan(&rec.ID, &rec.Version, &raw, &p.ID, &p.Stage, &p.Position); err != nil {
+				return err
+			}
+			if err := decode(raw, &rec.Fields); err != nil {
+				return err
+			}
+			maps.DeleteFunc(rec.Fields, func(_ string, v any) bool { return v == nil })
+			rec.Placements = []Placement{p}
+			records = append(records, rec)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return records, nil
+}
