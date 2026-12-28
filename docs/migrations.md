@@ -76,3 +76,11 @@ commit. This serializes the final outbox writes across the instance and
 prevents a later cursor becoming visible before an earlier one. Rollback
 releases the allocation. Each durable consumer has an independent row in
 flow.subscriptions. A global delivered timestamp cannot track multiple readers.
+
+## Engine revision 5
+
+Apply before using identities. The upgrade adds identity profiles and API key
+digests. It creates no user or default secret. Existing databases keep their
+configuration and history. Planning and applying check for roles referenced by
+identities or active keys and service profiles referenced by active issuers.
+Clear assignments and revoke dependent keys before removing those definitions.

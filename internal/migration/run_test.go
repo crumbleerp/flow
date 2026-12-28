@@ -103,7 +103,7 @@ func TestUpgrade(t *testing.T) {
 		}
 	}
 	var ok bool
-	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=4").Scan(&ok); err != nil || !ok {
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=5").Scan(&ok); err != nil || !ok {
 		t.Fatal("unexpected revision after upgrade", err)
 	}
 }

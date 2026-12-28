@@ -26,7 +26,10 @@ var portals string
 //go:embed events.sql
 var events string
 
-const Version = 4
+//go:embed identity.sql
+var identity string
+
+const Version = 5
 
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
@@ -69,7 +72,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -86,6 +89,11 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			}
 			if version < 4 {
 				plan = append(plan, strings.TrimSpace(events))
+			}
+			if version < 5 {
+				plan = append(plan, strings.TrimSpace(identity))
+			} else if err := dependencies(ctx, tx, d); err != nil {
+				return err
 			}
 			var saved []byte
 			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {
@@ -132,4 +140,31 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 		return nil, fmt.Errorf("migration: %w", err)
 	}
 	return plan, nil
+}
+
+func dependencies(ctx context.Context, tx pgx.Tx, d schema.Definition) error {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT service,role FROM (
+ SELECT service,unnest(roles) AS role FROM flow.keys k WHERE revoked IS NULL AND (expires IS NULL OR expires>now())
+ AND (issuer IS NULL OR EXISTS(SELECT FROM flow.keys i WHERE i.id=k.issuer AND i.revoked IS NULL))
+ UNION SELECT '',unnest(roles) FROM flow.identities
+ ) refs ORDER BY service,role`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var service, role string
+		if err := rows.Scan(&service, &role); err != nil {
+			return err
+		}
+		if _, ok := d.Roles[role]; !ok && role != "admin" {
+			return fmt.Errorf("roles.%s: still assigned to an identity or key", role)
+		}
+		if service != "" {
+			if _, ok := d.Services[service]; !ok {
+				return fmt.Errorf("services.%s: revoke dependent keys first", service)
+			}
+		}
+	}
+	return rows.Err()
 }
