@@ -63,3 +63,28 @@ placement ID moves to the end of processing. Its entry assignment sets
 status to processing. Changes, the version increment and stage.exited,
 placement.moved and stage.entered events commit together. Concurrent
 decisions with one expected version cannot both succeed.
+
+## Manual order
+
+Use Move with the current Version. Omit Stage or repeat the current stage
+to reorder only. Supply at most one selector in Move.Position.
+
+| Field | Type | Destination |
+| --- | --- | --- |
+| Before | flow.ID | Immediately before this placement ID |
+| After | flow.ID | Immediately after this placement ID |
+| Edge | String | first or last across the whole stage |
+
+~~~go
+_, err := app.Records("sales").Move(ctx, lead.ID, flow.Move{
+    Version: lead.Version,
+    Position: flow.Position{Before: other.Placements[0].ID},
+})
+~~~
+
+An empty position preserves current order or appends on a stage change.
+A missing, self or wrong-stage anchor fails. Board writes serialize under
+a transaction lock. Numeric midpoint ranks allow insertion between neighbors.
+An unchanged order retains the version. A changed order emits only
+placement.reordered. Neither case replays entry assignments. A cross-stage
+move uses the destination order and normal stage effects in one transaction.

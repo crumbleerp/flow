@@ -12,8 +12,9 @@ import (
 )
 
 type Move struct {
-	Version int64
-	Stage   string
+	Version  int64
+	Stage    string
+	Position Position
 }
 
 var ErrTransition = errors.New("transition denied")
@@ -60,18 +61,32 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if !ok {
 			return ErrMissing
 		}
-		from, to := stage(board, p.Stage), stage(board, input.Stage)
-		if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
-			return ErrTransition
+		target := input.Stage
+		if target == "" {
+			target = p.Stage
 		}
-		values := to.When.Enter.Set
+		var values Fields
+		events := []string{"placement.reordered"}
+		if target != p.Stage {
+			from, to := stage(board, p.Stage), stage(board, target)
+			if !slices.Contains(from.To, to.ID) || to.From != nil && !slices.Contains(to.From, from.ID) {
+				return ErrTransition
+			}
+			values = to.When.Enter.Set
+			events = []string{"stage.exited", "placement.moved", "stage.entered"}
+		}
+		rank, unchanged, err := s.rank(ctx, p, target, input.Position)
+		if err != nil {
+			return err
+		}
+		if unchanged {
+			result = current
+			return nil
+		}
 		if err = s.write(ctx, current, values); err != nil {
 			return err
 		}
-		_, err = s.Exec(ctx, `UPDATE flow.placements SET stage=$2,position=(
-   SELECT coalesce(max(position),0)+1 FROM flow.placements WHERE board=$3 AND stage=$2 AND completed IS NULL
-  ) WHERE id=$1`, p.ID, to.ID, r.board)
-		if err != nil {
+		if _, err = s.Exec(ctx, "UPDATE flow.placements SET stage=$2,position=$3::text::numeric WHERE id=$1", p.ID, target, rank); err != nil {
 			return err
 		}
 		result, err = s.bump(ctx, id)
@@ -79,7 +94,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			return err
 		}
 		after, _ := placement(result, r.board)
-		return s.log(ctx, result, change{id, p, after, values}, "stage.exited", "placement.moved", "stage.entered")
+		return s.log(ctx, result, change{id, p, after, values}, events...)
 	})
 	if err != nil {
 		return Record{}, err

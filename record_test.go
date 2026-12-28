@@ -113,3 +113,87 @@ func TestMoves(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestOrder(t *testing.T) {
+	app, c := setup(t)
+	sales := app.Records("sales")
+	ctx := t.Context()
+	create := func(name string) flow.Record {
+		r, err := sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	a, b, last := create("a"), create("b"), create("c")
+	order := func(want string) {
+		var got string
+		if err := c.QueryRow(ctx, "SELECT string_agg(name,'' ORDER BY position) FROM flow.placements p JOIN data.lead l ON l.id=p.record WHERE stage='queue'").Scan(&got); err != nil || got != want {
+			t.Fatal(got, err)
+		}
+	}
+	move := func(pos flow.Position) {
+		t.Helper()
+		var err error
+		last, err = sales.Move(ctx, last.ID, flow.Move{Version: last.Version, Position: pos})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(flow.Position{Before: a.Placements[0].ID})
+	order("cab")
+	move(flow.Position{Edge: "first"})
+	if last.Version != 2 {
+		t.Fatal(last.Version)
+	}
+	move(flow.Position{After: a.Placements[0].ID})
+	order("acb")
+	move(flow.Position{Before: b.Placements[0].ID})
+	if last.Version != 3 {
+		t.Fatal(last.Version)
+	}
+	move(flow.Position{Edge: "last"})
+	order("abc")
+	for _, pos := range []flow.Position{{Before: last.Placements[0].ID}, {Edge: "middle"}, {Before: a.Placements[0].ID, Edge: "first"}} {
+		if _, err := sales.Move(ctx, last.ID, flow.Move{Version: last.Version, Position: pos}); !errors.Is(err, flow.ErrPosition) {
+			t.Fatal(err)
+		}
+	}
+	if _, err := sales.Move(ctx, last.ID, flow.Move{Version: last.Version, Stage: "processing", Position: flow.Position{Before: a.Placements[0].ID}}); !errors.Is(err, flow.ErrPosition) {
+		t.Fatal(err)
+	}
+	var n int
+	if err := c.QueryRow(ctx, "SELECT count(*) FROM flow.outbox WHERE event='stage.entered'").Scan(&n); err != nil || n != 3 {
+		t.Fatal(n, err)
+	}
+}
+
+func TestConcurrentOrder(t *testing.T) {
+	app, c := setup(t)
+	ctx := t.Context()
+	sales := app.Records("sales")
+	cards := make([]flow.Record, 5)
+	for i := range cards {
+		var err error
+		cards[i], err = sales.Create(ctx, flow.Create{Fields: flow.Fields{"name": "A"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := make(chan error, len(cards))
+	for _, r := range cards[2:] {
+		go func() {
+			_, err := sales.Move(ctx, r.ID, flow.Move{Version: 1, Position: flow.Position{Before: cards[1].Placements[0].ID}})
+			out <- err
+		}()
+	}
+	for range cards[2:] {
+		if err := <-out; err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := c.QueryRow(ctx, "SELECT count(DISTINCT position) FROM flow.placements WHERE position>1 AND position<2").Scan(&n); err != nil || n != 3 {
+		t.Fatal(n, err)
+	}
+}
