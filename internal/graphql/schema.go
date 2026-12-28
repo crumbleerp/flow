@@ -138,9 +138,11 @@ func row(rec engine.Record) object {
 func build(app *engine.App, cat engine.Catalog) (*g.Schema, error) {
 	q := fields{"revision": {Type: required(g.IDType), Description: "Applied YAML configuration revision.", Resolve: func(g.FieldContext) (any, error) { return strconv.FormatInt(cat.Revision, 10), nil }}}
 	m := fields{}
+	linked, links := relations(app, cat, q, m)
 	for id, b := range cat.Boards {
 		x := newBoard(app, id, b)
-		x.queries(q)
+		x.record.Fields["relations"] = links
+		x.queries(q, linked)
 		x.mutations(m)
 	}
 	if cat.Admin {

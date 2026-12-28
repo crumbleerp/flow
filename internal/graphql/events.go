@@ -20,7 +20,11 @@ func envelope(e event.Event) object {
 	}
 	if e.Record != "" {
 		out["record"] = string(e.Record)
-		out["version"] = e.Version
+		if e.Relation != "" {
+			out["relation"] = string(e.Relation)
+		} else {
+			out["version"] = e.Version
+		}
 	}
 	for k, v := range map[string]string{"board": e.Board, "stage": e.Stage, "placement": string(e.Placement), "visit": string(e.Visit)} {
 		if v != "" {
@@ -65,6 +69,7 @@ func events(def *g.SchemaDefinition, app *engine.App, cat engine.Catalog) {
 		"actor":     prop("actor", g.StringType, "Actor at commit."),
 		"created":   prop("created", g.StringType, "UTC timestamp in RFC 3339 format."),
 		"payload":   prop("payload", jsonType, "Redacted change object for restricted roles."),
+		"relation":  prop("relation", g.IDType, "Relation UUID on link creation and removal."),
 		"record":    prop("record", g.IDType, "Shared record UUID, absent for credential events."),
 		"version":   prop("version", g.IntType, "Committed record version if applicable."),
 		"placement": prop("placement", g.IDType, "Placement at emission."),

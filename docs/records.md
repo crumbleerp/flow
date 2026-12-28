@@ -179,3 +179,7 @@ upper bounds for introspection. Row predicates run again on the actual data.
 Catalog boards also report Portals, true when any stage opens a portal.
 A scoped move completing a portal returns the final placement of that run
 even though active reads no longer include it. Row permissions still apply.
+
+Create.Parent accepts an optional parent record UUID. Catalog.Relations lists
+forward and reverse relation names when at least one board is visible.
+See [subtasks and traversal](relations.md) for permission checks and examples.

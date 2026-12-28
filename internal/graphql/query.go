@@ -15,7 +15,7 @@ func text(v any) string { s, _ := v.(string); return s }
 func integer(v any) int { n, _ := v.(int); return n }
 func array(v any) []any { a, _ := v.([]any); return a }
 
-func (b board) queries(q fields) {
+func (b board) queries(q fields, linked *g.InputObjectType) {
 	q["get_"+b.id] = &g.FieldDefinition{Type: b.record, Description: "Get a visible record on " + b.id + ".", Arguments: args{"id": input(required(g.IDType), "Shared record UUID.")},
 		Resolve: func(c g.FieldContext) (any, error) {
 			rec, err := b.records.Get(c.Context, engine.ID(text(c.Arguments["id"])))
@@ -25,6 +25,7 @@ func (b board) queries(q fields) {
 			return row(rec), nil
 		}}
 	params := args{"stage": input(b.stage, "Only placements in this stage."), "limit": input(g.IntType, "Maximum rows, 1 to 1000. Default 100.")}
+	params["linked"] = input(linked, "Only direct neighbors on this board.")
 	where := args{}
 	order := &g.EnumType{Name: "Order_" + b.id, Values: map[string]*g.EnumValueDefinition{}}
 	for k, f := range b.spec.View {
@@ -62,6 +63,9 @@ func (b board) queries(q fields) {
 		Resolve: func(c g.FieldContext) (any, error) {
 			a := c.Arguments
 			in := engine.List{Stage: text(a["stage"]), Limit: integer(a["limit"])}
+			if filter, ok := a["linked"].(object); ok {
+				in.Linked = &engine.Linked{Record: engine.ID(text(filter["record"])), Kind: text(filter["kind"])}
+			}
 			if a["limit"] != nil && in.Limit < 1 {
 				return nil, errors.New("limit must be positive")
 			}

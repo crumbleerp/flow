@@ -29,6 +29,9 @@ func (b board) mutations(m fields) {
 		switch action {
 		case "create":
 			params = args{"stage": input(b.stage, "Creation stage. Defaults to the initial stage.")}
+			if b.spec.Actions["link"] {
+				params["parent"] = input(g.IDType, "Create as a subtask of this record UUID.")
+			}
 			if len(b.spec.Create) > 0 {
 				params["fields"] = input(b.patch("Create", b.spec.Create), "Initial values. Omitted fields use configured defaults.")
 			}
@@ -55,7 +58,10 @@ func (b board) mutations(m fields) {
 			var err error
 			switch action {
 			case "create":
-				rec, err = b.records.Create(c.Context, engine.Create{Stage: stage, Fields: values})
+				if a["parent"] != nil && text(a["parent"]) == "" {
+					return nil, public(engine.ErrRelation)
+				}
+				rec, err = b.records.Create(c.Context, engine.Create{Parent: engine.ID(text(a["parent"])), Stage: stage, Fields: values})
 			case "edit":
 				rec, err = b.records.Edit(c.Context, id, engine.Edit{Version: version, Fields: values})
 			case "attach":

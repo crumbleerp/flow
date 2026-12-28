@@ -172,3 +172,41 @@ that completes a portal returns that run's final placement and stage.
 Subsequent active lists exclude the completed placement. For example, in
 [contracts](../examples/workflow/contracts.yaml) a move_finance to verified
 sets the outcome on the parent review and removes the task from list_finance.
+
+## Relations and subtasks
+
+Use [the sales relations configuration](../examples/sales/relations.yaml)
+with the coordinator role. Introspect RelationKind for all forward and inverse
+names. The catalog changes after migration without restarting the server.
+The API checks view access on both endpoints before returning an edge.
+
+~~~graphql
+mutation AddTask($parent: ID!) {
+  create_sales(parent: $parent, fields: {name: "Review"}) {
+    id version relations(kind: parent) { id kind target }
+  }
+}
+~~~
+
+~~~graphql
+query Children($parent: ID!) {
+  list_sales(linked: {record: $parent, kind: children}, limit: 20) {
+    id stage fields { name }
+  }
+  relations(record: $parent, kind: children) { id source target }
+}
+~~~
+
+- The optional parent argument on create_B requires the link action, as do
+  link(source: ID!, kind: RelationKind!, target: ID!) and unlink(id: ID!).
+  The latter takes a relation UUID. Both mutations return the canonical
+  Relation with id, kind, source and target. A cycle yields CYCLE, a second
+  parent yields CARDINALITY and a self-link yields RELATION.
+- Query.relations requires the record UUID. Record_B.relations uses the
+  selected record. Both accept optional kind, after (exclusive link UUID)
+  and limit (default 100, range 1–1000). Omitted kind includes incoming
+  and outgoing links. A filter follows the named direction.
+- list_B.linked accepts a Linked input with required record UUID and kind.
+  Results use the target board's field permissions, ordering and limit.
+- Event.relation is the link UUID on relation.created and relation.deleted.
+  Record filters match either endpoint. See [events](events.md#relations).

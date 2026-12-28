@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 
 	"github.com/crumbleerp/flow/schema"
 )
@@ -9,10 +10,11 @@ import (
 // Catalog describes possible selections. Each operation still checks the
 // current row, active configuration and key inside its transaction.
 type Catalog struct {
-	Revision int64
-	Admin    bool
-	Events   bool
-	Boards   map[string]Board
+	Relations []string
+	Revision  int64
+	Admin     bool
+	Events    bool
+	Boards    map[string]Board
 }
 
 type Board struct {
@@ -39,7 +41,7 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 				rules = []rule{{Grant: schema.Grant{Allow: all}, Columns: schema.Columns{View: all, Edit: all}}}
 			}
 			for _, r := range rules {
-				for _, action := range []string{"view", "create", "edit", "move", "attach", "events"} {
+				for _, action := range []string{"view", "create", "edit", "move", "attach", "link", "events"} {
 					if permits(r.Allow, action) {
 						b.Actions[action] = true
 					}
@@ -63,6 +65,15 @@ func (a *App) Catalog(ctx context.Context) (Catalog, error) {
 				out.Boards[id] = b
 				out.Events = out.Events || b.Actions["events"]
 			}
+		}
+		if len(out.Boards) > 0 {
+			for name, d := range s.def.Links() {
+				out.Relations = append(out.Relations, name)
+				if d.Inverse != "" {
+					out.Relations = append(out.Relations, d.Inverse)
+				}
+			}
+			slices.Sort(out.Relations)
 		}
 		return nil
 	})
