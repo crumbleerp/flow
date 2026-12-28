@@ -98,12 +98,39 @@ func TestUpgrade(t *testing.T) {
 	}
 	for _, apply := range []bool{false, true} {
 		plan, err := Run(ctx, c, d, apply)
-		if err != nil || len(plan) != 1 {
+		if err != nil || len(plan) != 2 {
 			t.Fatalf("upgrade %v: %v %v", apply, plan, err)
 		}
 	}
 	var ok bool
-	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=2").Scan(&ok); err != nil || !ok {
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=3").Scan(&ok); err != nil || !ok {
 		t.Fatal("unexpected revision after upgrade", err)
+	}
+}
+
+func TestUpgradePlacements(t *testing.T) {
+	ctx := t.Context()
+	c := testdb.New(t)()
+	defer c.Close(ctx)
+	d, err := config.Load("../../examples/sales/flow.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, core+placements); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, "INSERT INTO flow.revisions(definition) VALUES($1)", d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, "WITH r AS (INSERT INTO flow.records(schema) VALUES ('lead') RETURNING id) INSERT INTO flow.placements(record,board,stage,position) SELECT id,'sales','queue',1 FROM r"); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := Run(ctx, c, d, true)
+	if err != nil || len(plan) != 1 {
+		t.Fatal(plan, err)
+	}
+	var ok bool
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.placements)=1 AND (SELECT count(*) FROM flow.visits)=0 AND (SELECT count(*) FROM flow.revisions)=1").Scan(&ok); err != nil || !ok {
+		t.Fatal(err)
 	}
 }

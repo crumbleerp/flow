@@ -53,3 +53,12 @@ the configuration revision. Each record may have one unfinished placement
 per board. Positions are unique within an active board stage. Completed rows
 keep their local data and position. Each record version has one history entry.
 Its UUID groups ordered outbox events. Delivery workers are planned.
+
+## Engine revision 3
+
+Run migrate apply before opening an older database with the new engine.
+This adds visits and branches for portal tracking, preserving active
+placements and previously applied definitions. A parent placement has at most
+one current visit. Each visit records the exact configuration revision.
+Branches reference child placement IDs, watched inputs and completion outcomes.
+The upgrade does not open portals retroactively.

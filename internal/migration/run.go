@@ -20,6 +20,11 @@ var core string
 //go:embed placements.sql
 var placements string
 
+//go:embed portals.sql
+var portals string
+
+const Version = 3
+
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
 	y, other := json.Marshal(b)
@@ -61,7 +66,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -69,8 +74,12 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			}
 			if version == 1 {
 				plan = append(plan, strings.TrimSpace(placements))
-			} else if version != 2 {
+			}
+			if version < 1 || version > Version {
 				return fmt.Errorf("unsupported database version %d", version)
+			}
+			if version < 3 {
+				plan = append(plan, strings.TrimSpace(portals))
 			}
 			var saved []byte
 			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {
