@@ -71,12 +71,12 @@ stops the job. Investigate the discrepancy before cutting a new version.
 
 ## Self-hosted server
 
-`scripts/server.sh "$version"` packages the release binaries, Dockerfile,
-license, Compose configuration and initial board in `flow-server.tar.gz`.
-The second argument defaults to `dist/bin/linux` and the third to `dist/assets`.
-The packaged Compose file builds from `./image` instead of pulling from GHCR.
-Only the binary directory enters the build context. The release installer
-pins the version and SHA-256 of this archive.
+Each release includes `compose.yaml`, `flow.yaml` and `install.sh`.
+The installer downloads the two YAML files from its own release.
+Both Compose services use the same `ghcr.io/crumbleerp/flow:latest`
+image. To pin a release, set `FLOW_IMAGE=ghcr.io/crumbleerp/flow:v0.1.0`
+in `.env` before starting Compose. Private packages require a
+`docker login ghcr.io` for the user running Docker.
 
 Run [the installer](../README.md#install-flow) once per host. It creates
 `/opt/flow` with mode 0700 and writes a random password to `.env` with
@@ -97,9 +97,7 @@ Enable Docker startup on boot. Both long-running services have the
 directory. The `-v` option to down deletes the database volume.
 
 Before upgrading, back up PostgreSQL, the active YAML, and the credentials.
-Extract the new server archive separately, review Compose changes and
-replace the image directory and Compose file in the original installation.
-Preserve `.env`, `flow.yaml` and the project name. Run
-`docker compose build`, review `docker compose run --rm migrate migrate plan -c /flow.yaml`
-and run `docker compose up -d --wait` to apply the migration and start Flow.
+In the installation directory run `docker compose pull` and review
+`docker compose run --rm migrate migrate plan -c /flow.yaml`.
+Run `docker compose up -d --wait` to apply the migration and start Flow.
 See [migration constraints](migrations.md) before changing a live schema.

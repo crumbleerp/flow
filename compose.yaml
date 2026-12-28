@@ -1,5 +1,5 @@
 x-flow: &flow
-  image: ${FLOW_IMAGE:-ghcr.io/crumbleerp/flow:v0.1.0}
+  image: ${FLOW_IMAGE:-ghcr.io/crumbleerp/flow:latest}
   read_only: true
   environment:
     FLOW_DATABASE_URL: postgres://flow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/flow?sslmode=disable

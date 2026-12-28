@@ -103,7 +103,8 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
           scripts/package.sh "$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          scripts/server.sh "$version"
+          cp compose.yaml flow.yaml dist/assets/
+          sed "s/@VERSION@/$version/g" scripts/install.sh > dist/assets/install.sh
           for zip in dist/assets/*.zip; do unzip -t "$zip"; done
           for archive in dist/assets/*.tar.gz; do tar -tzf "$archive"; done
       - name: Pack matching SDK and Nuxt versions
@@ -121,11 +122,12 @@ jobs:
           docker buildx build "${args[@]}" --platform linux/amd64,linux/arm64 \
             --output type=oci,dest=dist/assets/flow.oci.tar dist/bin/linux
           cd dist/assets
-          sha256sum *.tar.gz *.zip *.tgz flow.oci.tar install.sh flow-server.tar.gz.sha256 > SHA256SUMS
+          sha256sum *.tar.gz *.zip *.tgz flow.oci.tar install.sh compose.yaml flow.yaml > SHA256SUMS
           sha256sum --check SHA256SUMS
       - name: Install Flow and verify persistent storage
         env:
           COMPOSE_PROJECT_NAME: flow-server
+          FLOW_IMAGE: flow:check
         run: |
           assets="$PWD/dist/assets"
           export FLOW_DIR="$RUNNER_TEMP/flow"
@@ -148,6 +150,26 @@ jobs:
           path: dist/assets/
           if-no-files-found: error
           retention-days: 7
+
+  registry:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'crumbleerp/flow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: read
+    steps:
+      - name: Verify the published Flow image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/crumbleerp/flow:latest
+          if ! docker pull "$image"; then
+            echo "::warning::Anonymous GHCR pull failed. Checking package access with GitHub Actions."
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            trap 'docker logout ghcr.io' EXIT
+            docker pull "$image"
+          fi
+          docker run --rm --read-only "$image" --version
 
   release:
     needs: [go, package]

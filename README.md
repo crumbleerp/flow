@@ -13,45 +13,25 @@
   <a href="https://github.com/crumbleerp/flow/releases/latest">Downloads</a>
 </p>
 
-## Install Flow
-
-Run this on a Linux server with Docker Engine, Compose v2 or later, Buildx, curl, tar and OpenSSL. The release supports amd64 and arm64.
-
-~~~sh
-curl -fsSL https://github.com/crumbleerp/flow/releases/latest/download/install.sh | sudo sh
-~~~
-
-The [installer](scripts/install.sh) installs and starts Flow and PostgreSQL 18 in `/opt/flow`. It generates a database password, applies [flow.yaml](flow.yaml) and checks that GraphQL requires authentication. You start with an empty sales board. No users or keys are created.
-
-**Endpoint** · `http://127.0.0.1:8080/graphql`. For remote clients, put an HTTPS reverse proxy in front of this address. PostgreSQL stays on the private Compose network.
-
 ## Docker Compose
 
-Prefer to manage the stack yourself? Run this block as root on a fresh host with the same prerequisites. The [server archive](https://github.com/crumbleerp/flow/releases/latest/download/flow-server.tar.gz) includes the Compose file, editable workflow and prebuilt binaries. No registry login or source checkout is required.
+Run **`ghcr.io/crumbleerp/flow:latest`** with PostgreSQL 18. In an empty directory, download the [Compose file](compose.yaml) and [workflow](flow.yaml), generate a password and start both services.
 
 ~~~sh
-(
-  set -eu
-  mkdir -m 700 /opt/flow
-  cd /opt/flow
-  base=https://github.com/crumbleerp/flow/releases/latest/download
-  curl -fsSLO "$base/flow-server.tar.gz"
-  curl -fsSLO "$base/flow-server.tar.gz.sha256"
-  sha256sum -c flow-server.tar.gz.sha256
-  tar -xzf flow-server.tar.gz --strip-components=1
-  chmod 644 flow.yaml
-  password=$(openssl rand -hex 32)
-  (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$password" > .env)
-  docker compose up -d --build --wait
-)
+base=https://github.com/crumbleerp/flow/releases/latest/download
+curl -fsSLO "$base/compose.yaml" && curl -fsSLO "$base/flow.yaml"
+(umask 077 && set -C && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
+docker compose up -d --wait
 ~~~
 
+The API listens at `http://127.0.0.1:8080/graphql`. Flow starts with an empty sales board. PostgreSQL stores records in a named volume and stays on the private network. For remote clients, point an HTTPS reverse proxy at the API.
+
 <details>
-<summary><strong>View compose.yaml</strong></summary>
+<summary><strong>Copy compose.yaml</strong></summary>
 
 ~~~yaml
 x-flow: &flow
-  build: ./image
+  image: ${FLOW_IMAGE:-ghcr.io/crumbleerp/flow:latest}
   read_only: true
   environment:
     FLOW_DATABASE_URL: postgres://flow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/flow?sslmode=disable
@@ -96,12 +76,19 @@ volumes:
 
 </details>
 
-### Manage the server
+## Install Flow
 
-Run these commands as root in `/opt/flow`. Both services restart with Docker unless explicitly stopped. Enable Docker on boot and back up the PostgreSQL volume, `.env` and `flow.yaml`. [Operations and upgrades →](docs/releases.md#self-hosted-server)
+For a dedicated Linux host with Docker Compose, curl and OpenSSL, the [installer](scripts/install.sh) sets up the same stack in `/opt/flow` and verifies that the API requires authentication.
 
 ~~~sh
-cd /opt/flow
+curl -fsSL https://github.com/crumbleerp/flow/releases/latest/download/install.sh | sudo sh
+~~~
+
+### Manage the server
+
+Run these commands in the directory containing `compose.yaml` (as root in `/opt/flow` for the installer). Both services restart with Docker unless explicitly stopped. Enable Docker on boot and back up the PostgreSQL volume, `.env` and `flow.yaml`. [Operations and upgrades →](docs/releases.md#self-hosted-server)
+
+~~~sh
 docker compose ps
 docker compose exec flow /flow migrate status
 ~~~
@@ -190,7 +177,7 @@ One instance serves one tenant. Run the [standalone server](docs/cli.md) alongsi
 <details>
 <summary><strong>Change the workflow</strong></summary>
 
-Edit `flow.yaml` in `/opt/flow`. Preview changes before applying them.
+Edit `flow.yaml` alongside `compose.yaml`. Preview changes before applying them.
 
 ~~~sh
 docker compose run --rm migrate migrate plan -c /flow.yaml
@@ -205,17 +192,14 @@ The server reads the committed definition. Refresh SDK introspection after schem
 <details>
 <summary><strong>Use Docker with your own PostgreSQL database</strong></summary>
 
-From `/opt/flow`, export `FLOW_DATABASE_URL` with a database address reachable from the container. Use a free host port. The bundled binaries let you build the image locally.
+Export `FLOW_DATABASE_URL` with a database address reachable from the container. Run from the directory containing [flow.yaml](flow.yaml) with a free host port.
 
 ~~~sh
-docker buildx build --load -t flow:local image
 docker run --rm -e FLOW_DATABASE_URL -v "$PWD/flow.yaml:/flow.yaml:ro" \
-  flow:local migrate apply -c /flow.yaml
-docker run -d --name flow --read-only -p 127.0.0.1:8080:8080 \
-  -e FLOW_DATABASE_URL flow:local
+  ghcr.io/crumbleerp/flow:latest migrate apply -c /flow.yaml
+docker run -d --name flow --restart unless-stopped --read-only \
+  -p 127.0.0.1:8080:8080 -e FLOW_DATABASE_URL ghcr.io/crumbleerp/flow:latest
 ~~~
-
-If you have [registry access](https://github.com/orgs/crumbleerp/packages/container/flow), you can use `ghcr.io/crumbleerp/flow:v0.1.0` in place of `flow:local` and skip the build. [All release formats →](docs/releases.md)
 
 </details>
 
@@ -225,6 +209,7 @@ If you have [registry access](https://github.com/orgs/crumbleerp/packages/contai
 | Variable | Purpose |
 | --- | --- |
 | `FLOW_DATABASE_URL` | Required PostgreSQL connection URI. Compose constructs it automatically. |
+| `FLOW_IMAGE` | Optional image override for pinning a release. Defaults to `ghcr.io/crumbleerp/flow:latest`. |
 | `POSTGRES_PASSWORD` | Database password generated during installation. |
 | `FLOW_S3_ACCESS_KEY`, `FLOW_S3_SECRET_KEY` | Set both to enable authenticated object storage. |
 | `FLOW_S3_SESSION_TOKEN` | Include when using temporary storage credentials. |
