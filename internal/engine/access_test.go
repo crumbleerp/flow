@@ -204,3 +204,47 @@ func TestSessionEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBoardScope(t *testing.T) {
+	a, c := access(t)
+	ctx := t.Context()
+	d, err := config.Load("../../examples/sales/parallel.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Roles = map[string]schema.Role{
+		"basic":   {Boards: map[string]schema.Grant{"sales": {Allow: []string{"view"}}}, Records: map[string]schema.Columns{"lead": {View: []string{"name"}}}},
+		"auditor": {Boards: map[string]schema.Grant{"review": {Allow: []string{"view", "edit"}}}, Records: map[string]schema.Columns{"lead": {View: []string{"amount"}, Edit: []string{"amount"}}}},
+	}
+	if _, err = migration.Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	login, err := a.Login(ctx, flow.Login{External: "team", Assign: []string{"basic", "auditor"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := a.WithKey(login.Secret)
+	cat, err := u.Catalog(ctx)
+	if err != nil || cat.Admin || cat.Events || len(cat.Boards) != 2 || len(cat.Boards["sales"].View) != 1 || len(cat.Boards["sales"].Edit) != 0 {
+		t.Fatal(cat, err)
+	}
+	r, err := a.Records("sales").Create(ctx, flow.Create{Fields: flow.Fields{"name": "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Records("review").Attach(ctx, r.ID, flow.Attach{Version: 1, Stage: "incoming"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := u.Records("sales").Get(ctx, r.ID)
+	if err != nil || len(got.Fields) != 1 || got.Fields["name"] != "A" || len(got.Placements) != 1 {
+		t.Fatal(got, err)
+	}
+	in := flow.Edit{Version: 2, Fields: flow.Fields{"amount": 50}}
+	if _, err = u.Records("sales").Edit(ctx, r.ID, in); !errors.Is(err, flow.ErrDenied) {
+		t.Fatal(err)
+	}
+	got, err = u.Records("review").Edit(ctx, r.ID, in)
+	if err != nil || len(got.Fields) != 1 || got.Fields["name"] != nil {
+		t.Fatal(got, err)
+	}
+}

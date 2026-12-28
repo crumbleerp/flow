@@ -40,8 +40,9 @@ type App struct {
 	digest    []byte
 }
 type Records struct {
-	app   *App
-	board string
+	app    *App
+	board  string
+	scoped bool
 }
 
 var (
@@ -64,7 +65,7 @@ func Open(ctx context.Context, url string) (*App, error) {
 	}
 	return &App{pool: pool, listeners: &listeners{active: map[*Subscription]struct{}{}}}, nil
 }
-func (a *App) Records(board string) Records { return Records{a, board} }
+func (a *App) Records(board string) Records { return Records{app: a, board: board} }
 
 type session struct {
 	pgx.Tx

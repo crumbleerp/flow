@@ -90,7 +90,7 @@ func (r Records) Create(ctx context.Context, input Create) (Record, error) {
 		if err = s.log(ctx, result, result); err != nil {
 			return err
 		}
-		result, err = s.access.project(result)
+		result, err = r.project(s.access, result)
 		return err
 	})
 	if err != nil {

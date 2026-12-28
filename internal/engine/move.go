@@ -76,7 +76,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 			return err
 		}
 		if step == nil {
-			result, err = s.access.project(current)
+			result, err = r.project(s.access, current)
 			return err
 		}
 		if target != p.Stage {
@@ -94,7 +94,7 @@ func (r Records) Move(ctx context.Context, id ID, input Move) (Record, error) {
 		if err = s.log(ctx, result, step); err != nil {
 			return err
 		}
-		result, err = s.access.project(result)
+		result, err = r.project(s.access, result)
 		return err
 	})
 	if err != nil {

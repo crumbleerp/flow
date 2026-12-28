@@ -161,3 +161,17 @@ Each OrderBy adds a scalar key, ascending by default. Prefix with a minus
 for descending. Nulls sort last. Ties use stage order, numeric position and
 placement ID. Unknown keys, arrays, objects, duplicates and more than 16
 sort keys fail. Sorting never changes the stored placement order.
+
+## Board scope
+
+Use `app.Records("sales").Get(ctx, id)` or `.Edit(ctx, id, patch)` to require
+an active, visible placement on sales. Edit checks grants only on that board.
+Both return just that placement and its readable fields. Missing or hidden
+placements yield ErrMissing. Call `.Scoped()` before Create, Attach or Move
+to require the same projection on return. A missing result rolls back the
+write. The ordinary host-level Get and Edit retain their cross-board behavior.
+
+`app.Catalog(ctx)` returns the current Revision, Admin and Events capabilities
+and the map of potentially visible Boards. Each board contains its Schema key,
+ordered Stages, allowed Actions and View, Create and Edit field maps. These are
+upper bounds for introspection. Row predicates run again on the actual data.

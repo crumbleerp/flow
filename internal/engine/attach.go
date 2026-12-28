@@ -73,7 +73,7 @@ func (r Records) Attach(ctx context.Context, id ID, in Attach) (Record, error) {
 		if err = s.log(ctx, result, map[string]any{"record": id, "placement": p, "fields": patch}); err != nil {
 			return err
 		}
-		result, err = s.access.project(result)
+		result, err = r.project(s.access, result)
 		return err
 	})
 	if err != nil {

@@ -12,14 +12,29 @@ type Edit struct {
 
 // Edit patches the supplied fields. A nil value clears an optional field.
 func (a *App) Edit(ctx context.Context, id ID, in Edit) (Record, error) {
+	return Records{app: a}.edit(ctx, id, in)
+}
+
+// Edit requires permission on this board and returns its projection only.
+func (r Records) Edit(ctx context.Context, id ID, in Edit) (Record, error) {
+	return r.Scoped().edit(ctx, id, in)
+}
+func (r Records) edit(ctx context.Context, id ID, in Edit) (Record, error) {
 	var result Record
 	if len(in.Fields) == 0 {
 		return result, errors.New("provide fields to edit")
 	}
-	err := a.run(ctx, func(s session) error {
+	err := r.app.run(ctx, func(s session) error {
 		rec, err := s.lock(ctx, id, in.Version)
 		if err != nil {
 			return err
+		}
+		if r.scoped {
+			pl, ok := placement(rec, r.board)
+			if !ok || !s.access.allows(r.board, "view", rec.Fields) {
+				return ErrMissing
+			}
+			rec.Placements = []Placement{pl}
 		}
 		if err = s.access.edit(rec, nil, in.Fields); err != nil {
 			return err
@@ -44,7 +59,7 @@ func (a *App) Edit(ctx context.Context, id ID, in Edit) (Record, error) {
 		if err = s.log(ctx, result, map[string]any{"record": id, "before": old, "after": in.Fields}, "record.updated"); err != nil {
 			return err
 		}
-		result, err = s.access.project(result)
+		result, err = r.project(s.access, result)
 		return err
 	})
 	if err != nil {
