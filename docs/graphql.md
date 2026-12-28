@@ -210,3 +210,34 @@ query Children($parent: ID!) {
   Results use the target board's field permissions, ordering and limit.
 - Event.relation is the link UUID on relation.created and relation.deleted.
   Record filters match either endpoint. See [events](events.md#relations).
+
+## Discussion
+
+A key with chat access or a visible board with discuss can discover Comment.
+Every call checks the selected scope. See [permissions and limits](discussion.md).
+
+~~~graphql
+mutation {
+  post(scope: {type: instance}, content: [{type: text, text: "Review"}]) {
+    id version content { type text }
+  }
+}
+query {
+  comments(scope: {type: instance}, limit: 25) {
+    id root parent actor created version scope { type id }
+    pinned resolved deleted replies content { type text identity }
+    reactions { symbol count mine }
+  }
+}
+~~~
+
+comments and post take exactly one of scope (ScopeInput) or parent (ID).
+Use a parent message UUID to read direct replies or to reply. Pass after
+(ID) for the next page. post requires content ([PartInput!]!). To mention
+someone use type mention and identity instead of text. Use editComment(id,
+version, content) or deleteComment(id, version) with a current integer
+version. Use pin(id, value), resolve(id, value) on roots or react(id, symbol,
+value) on individual messages. All arguments here are required. A false
+Boolean value reverses the corresponding action. All return Comment.
+A closed thread returns RESOLVED on reply. Invalid parts return INVALID_COMMENT.
+Event.comment carries the message UUID on replay and subscriptions.

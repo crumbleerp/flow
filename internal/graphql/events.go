@@ -18,11 +18,14 @@ func envelope(e event.Event) object {
 		"operation": string(e.Operation), "ordinal": e.Ordinal, "actor": e.Actor,
 		"created": e.Created.UTC().Format(time.RFC3339Nano), "payload": e.Payload,
 	}
+	if e.Comment != "" {
+		out["comment"] = string(e.Comment)
+	}
 	if e.Record != "" {
 		out["record"] = string(e.Record)
 		if e.Relation != "" {
 			out["relation"] = string(e.Relation)
-		} else {
+		} else if e.Comment == "" {
 			out["version"] = e.Version
 		}
 	}
@@ -69,6 +72,7 @@ func events(def *g.SchemaDefinition, app *engine.App, cat engine.Catalog) {
 		"actor":     prop("actor", g.StringType, "Actor at commit."),
 		"created":   prop("created", g.StringType, "UTC timestamp in RFC 3339 format."),
 		"payload":   prop("payload", jsonType, "Redacted change object for restricted roles."),
+		"comment":   prop("comment", g.IDType, "Message UUID for discussion events."),
 		"relation":  prop("relation", g.IDType, "Relation UUID on link creation and removal."),
 		"record":    prop("record", g.IDType, "Shared record UUID, absent for credential events."),
 		"version":   prop("version", g.IntType, "Committed record version if applicable."),
