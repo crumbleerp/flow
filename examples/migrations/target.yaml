@@ -1,0 +1,43 @@
+schemas:
+  lead:
+    fields:
+      name: {type: string, required: true}
+      source: {type: string, required: true, default: website}
+      contact: {type: email}
+      verified: {type: boolean, default: false}
+      amount: {type: number, min: 0, default: 0}
+      status:
+        type: enum
+        values: [pending, processing, won, lost]
+        default: pending
+        managed: true
+    indexes:
+      - fields: [status, amount]
+      - fields: [contact]
+        unique: true
+
+boards:
+  sales:
+    schema: lead
+    stages:
+      - id: queue
+        initial: true
+        entry: {create: true}
+        from: []
+        to: next
+      - id: reviewing
+        from: [queue]
+        to: [accepted, rejected]
+        when:
+          enter:
+            set: {status: processing}
+      - id: accepted
+        from: [reviewing]
+        when:
+          enter:
+            set: {status: won}
+      - id: rejected
+        from: [reviewing]
+        when:
+          enter:
+            set: {status: lost}

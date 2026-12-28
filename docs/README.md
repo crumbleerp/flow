@@ -14,7 +14,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | [Events](events.md) | Outbox catalog, filtered replay and durable subscriptions |
 | [Portals](portals.md) | Nested placement groups, waits, completion and result reuse |
 | [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
-| [Migrations](migrations.md) | PostgreSQL layout, locking, additive changes and integration tests |
+| [Migrations](migrations.md) | PostgreSQL layout, locking, field renames, backfills and stage transfers |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |
 | [Brand](brand.md) | Approved Flow logo and symbol assets |
 | [Design](design.md) | How one record participates in independent processes and how a command commits |

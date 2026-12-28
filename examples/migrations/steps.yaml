@@ -1,0 +1,5 @@
+from: 1
+migrations:
+  - rename: {field: lead.email, to: contact}
+  - move: {board: sales, from: processing, to: reviewing}
+  - fill: {field: lead.source, value: website}

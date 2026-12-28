@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -35,28 +36,30 @@ func New() *cobra.Command {
 		name, description string
 		apply             bool
 	}{
-		{"plan", "Preview additive changes without writes", false},
+		{"plan", "Preview changes without writes", false},
 		{"apply", "Recheck and commit changes atomically", true},
 	} {
-		migrate.AddCommand(&cobra.Command{Use: action.name, Short: action.description, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		var path string
+		command := &cobra.Command{Use: action.name, Short: action.description, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 			d, err := config.Load(file)
 			if err != nil {
 				return err
 			}
-			if _, set := os.LookupEnv("FLOW_API_KEY"); set {
-				return flow.ErrDenied
-			}
-			url := os.Getenv("FLOW_DATABASE_URL")
-			if url == "" {
-				return errors.New("set FLOW_DATABASE_URL to a dedicated PostgreSQL 18 database")
+			var transition *config.Migration
+			if cmd.Flags().Changed("migration") {
+				parsed, err := config.LoadMigration(path)
+				if err != nil {
+					return err
+				}
+				transition = &parsed
 			}
 			ctx := cmd.Context()
-			conn, err := pgx.Connect(ctx, url)
+			conn, err := migrationConn(ctx)
 			if err != nil {
-				return errors.New("could not connect to PostgreSQL, check FLOW_DATABASE_URL and server availability")
+				return err
 			}
 			defer conn.Close(ctx)
-			plan, err := migration.Run(ctx, conn, d, action.apply)
+			plan, err := migration.RunWith(ctx, conn, d, action.apply, transition)
 			if err != nil {
 				var pg *pgconn.PgError
 				if errors.As(err, &pg) {
@@ -75,8 +78,23 @@ func New() *cobra.Command {
 				cmd.Println("Migration applied")
 			}
 			return nil
-		}})
+		}}
+		command.Flags().StringVar(&path, "migration", "", "explicit YAML transition from an installed configuration revision")
+		migrate.AddCommand(command)
 	}
+	migrate.AddCommand(&cobra.Command{Use: "status", Short: "Show installed engine and configuration revisions as JSON", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		ctx := cmd.Context()
+		conn, err := migrationConn(ctx)
+		if err != nil {
+			return err
+		}
+		defer conn.Close(ctx)
+		state, err := migration.Status(ctx, conn)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(state)
+	}})
 	root.AddCommand(serve(), migrate, records(), relations(), comments(), files(), events(), keys(), identities())
 	return root
 }
@@ -94,4 +112,19 @@ func open(ctx context.Context) (*flow.App, func(), error) {
 		return host.WithKey(key), host.Close, nil
 	}
 	return host, host.Close, nil
+}
+
+func migrationConn(ctx context.Context) (*pgx.Conn, error) {
+	if _, set := os.LookupEnv("FLOW_API_KEY"); set {
+		return nil, flow.ErrDenied
+	}
+	url := os.Getenv("FLOW_DATABASE_URL")
+	if url == "" {
+		return nil, errors.New("set FLOW_DATABASE_URL to a dedicated PostgreSQL 18 database")
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		return nil, errors.New("could not connect to PostgreSQL, check FLOW_DATABASE_URL and server availability")
+	}
+	return conn, nil
 }

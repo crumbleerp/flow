@@ -16,8 +16,9 @@ goes to stdout. Errors go to stderr and exit with status 1.
 | Command | Behavior |
 | --- | --- |
 | `validate` | Load includes and check the [schema and board rules](configuration.md) offline. |
+| `migrate status` | Read installed versions as JSON without loading YAML. Integer `engine` is the database layout version and `revision` is the active configuration revision. Both are zero before installation. |
 | `migrate plan` | Read current state and print proposed DDL and revision step. This is review output, not an executable SQL script. |
-| `migrate apply` | Replan under lock, execute atomically and report the result. An identical definition prints No changes. |
+| `migrate apply` | Replan under lock, execute atomically and report the result. An identical request prints No changes. |
 
 Supply `FLOW_DATABASE_URL` in the process environment. Use a PostgreSQL
 connection URI or pgx connection string. There is no default or CLI secret flag.
@@ -33,6 +34,34 @@ export FLOW_DATABASE_URL=postgres://localhost/flow
 See [migration limits](migrations.md) before changing an existing definition.
 For example, removing an indexed field first fails offline validation. Removing
 both the field and its index then fails the migration safety check.
+
+## Explicit transitions
+
+Both plan and apply accept an optional `--migration <path>`. Supply a
+single [transition file](migrations.md#transition-files) relative to the
+working directory alongside the complete target configuration in `-c`.
+Omit the flag for an initial installation, an engine upgrade or an additive
+change. On an older engine, first apply the currently installed YAML alone.
+All migration commands require FLOW_API_KEY to be unset.
+
+To try the example, start with the fresh sales database above. Use the ID
+printed by create in place of `$id`. The example expects revision 1.
+
+~~~sh
+flow migrate status
+flow records create sales --set name=Alex --set email=alex@example.org
+flow records move "$id" --board sales --version 1 --to processing
+flow migrate plan -c examples/migrations/target.yaml --migration examples/migrations/steps.yaml
+flow migrate apply -c examples/migrations/target.yaml --migration examples/migrations/steps.yaml
+flow records get "$id"
+flow migrate status
+~~~
+
+The original record now has version 3, contact alex@example.org, source
+website and a placement at reviewing. The business status stays processing.
+The configuration revision advances to 2. Repeating apply prints No changes.
+If a different revision was installed meanwhile, review the actual definition
+and prepare a new transition before retrying.
 
 ## Trusted record commands
 
@@ -130,7 +159,7 @@ business processing use the Go handler API.
 ## Identities and keys
 
 Apply [the access example](../examples/sales/access.yaml) with database
-revision 9. The CLI is a trusted server tool. Anyone with the database
+revision 10. The CLI is a trusted server tool. Anyone with the database
 connection string can operate as the host. Keep it out of client applications.
 FLOW_API_KEY selects a scoped handle when set. Empty or invalid values do
 not fall back to host privileges. Migration commands require it to be unset.

@@ -283,3 +283,19 @@ func dependencies(ctx context.Context, tx pgx.Tx, d schema.Definition) error {
 	}
 	return rows.Err()
 }
+
+type State struct {
+	Engine   int   `json:"engine"`
+	Revision int64 `json:"revision"`
+}
+
+// Status reports zeroes before the first installation.
+func Status(ctx context.Context, conn *pgx.Conn) (State, error) {
+	var state State
+	var installed bool
+	if err := conn.QueryRow(ctx, "SELECT to_regnamespace('flow') IS NOT NULL").Scan(&installed); err != nil || !installed {
+		return state, err
+	}
+	err := conn.QueryRow(ctx, "SELECT (SELECT max(version) FROM flow.migrations),(SELECT max(revision) FROM flow.revisions)").Scan(&state.Engine, &state.Revision)
+	return state, err
+}
