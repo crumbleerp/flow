@@ -51,3 +51,33 @@ jobs:
           go test -race ./...
       - name: Validate example
         run: go run ./cmd/flow validate -c examples/sales/flow.yaml
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build and check SDK packages
+        working-directory: sdk
+        run: |
+          npm install --global pnpm@11.8.0
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm lint
+          pnpm typecheck
+      - name: Test SDK and Nuxt against Flow
+        env:
+          FLOW_DATABASE_URL: postgres://postgres@localhost:${{ job.services.postgres.ports[5432] }}/postgres?sslmode=disable
+          FLOW_TEST_ENDPOINT: http://127.0.0.1:61697/graphql
+        run: |
+          go build -o "$RUNNER_TEMP/flow" ./cmd/flow
+          export PATH="$RUNNER_TEMP:$PATH"
+          flow migrate apply -c examples/sales/files.yaml >/dev/null
+          FLOW_TEST_TOKEN=$(flow identities login admin --assign admin | jq -er .secret)
+          FLOW_TEST_READER=$(flow identities login reader --assign reader | jq -er .secret)
+          echo "::add-mask::$FLOW_TEST_TOKEN"
+          echo "::add-mask::$FLOW_TEST_READER"
+          export FLOW_TEST_TOKEN FLOW_TEST_READER
+          flow serve --listen 127.0.0.1:61697 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --silent --retry 10 --retry-connrefused --retry-delay 1 "$FLOW_TEST_ENDPOINT" >/dev/null
+          cd sdk
+          pnpm test
