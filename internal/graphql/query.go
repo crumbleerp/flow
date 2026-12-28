@@ -82,8 +82,12 @@ func (b board) queries(q fields, linked *g.InputObjectType) {
 				return nil, public(err)
 			}
 			rows := make([]object, 0, len(records))
+			batch := &linkBatch{pages: make(map[engine.Links]map[engine.ID][]engine.Relation)}
 			for _, r := range records {
-				rows = append(rows, row(r))
+				batch.ids = append(batch.ids, string(r.ID))
+				item := row(r)
+				item["batch"] = batch
+				rows = append(rows, item)
 			}
 			return rows, nil
 		}}

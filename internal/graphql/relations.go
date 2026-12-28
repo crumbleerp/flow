@@ -1,7 +1,9 @@
 package graphql
 
 import (
+	"context"
 	"maps"
+	"sync"
 
 	g "github.com/ccbrown/api-fu/graphql"
 	"github.com/crumbleerp/flow/internal/engine"
@@ -42,7 +44,13 @@ func relations(app *engine.App, cat engine.Catalog, q, m fields) (*g.InputObject
 			if c.Arguments["limit"] != nil && (in.Limit < 1 || in.Limit > 1000) {
 				return nil, invalidLimit
 			}
-			page, err := app.Relations(c.Context, engine.ID(id), in)
+			var page []engine.Relation
+			var err error
+			if row, ok := c.Object.(object); nested && ok && row["batch"] != nil {
+				page, err = row["batch"].(*linkBatch).load(c.Context, app, engine.ID(id), in)
+			} else {
+				page, err = app.Relations(c.Context, engine.ID(id), in)
+			}
 			if err != nil {
 				return nil, public(err)
 			}
@@ -73,4 +81,24 @@ func relations(app *engine.App, cat engine.Catalog, q, m fields) (*g.InputObject
 		break
 	}
 	return filter, read(true)
+}
+
+// One lazy cache per result list. Aliases with different filters never share pages.
+type linkBatch struct {
+	mu    sync.Mutex
+	ids   []string
+	pages map[engine.Links]map[engine.ID][]engine.Relation
+}
+
+func (b *linkBatch) load(ctx context.Context, app *engine.App, id engine.ID, in engine.Links) ([]engine.Relation, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.pages[in] == nil {
+		pages, err := engine.RelationPages(ctx, app, b.ids, in)
+		if err != nil {
+			return nil, err
+		}
+		b.pages[in] = pages
+	}
+	return b.pages[in][id], nil
 }

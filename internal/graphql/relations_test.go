@@ -47,6 +47,9 @@ func TestRelations(t *testing.T) {
 		t.Fatal(page, err)
 	}
 	child := string(page[0].Source)
+	if msg := call(reader, `{list_sales(limit:2){id up:relations(kind:parent,limit:1){target} down:relations(kind:children,limit:1){source}}}`, 200); !strings.Contains(msg, `"target":"`+id+`"`) || !strings.Contains(msg, `"source":"`+child+`"`) || strings.Count(msg, `[]`) != 2 {
+		t.Fatal(msg)
+	}
 	if msg := call(reader, `{list_sales(linked:{record:"`+id+`",kind:children}){fields{name}}}`, 200); !strings.Contains(msg, "subtask") {
 		t.Fatal(msg)
 	}
