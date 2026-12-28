@@ -44,3 +44,12 @@ backfills are planned. Never erase the revision history to bypass a refusal.
 Set `FLOW_TEST_DATABASE_URL` to a test server with CREATEDB permission and
 run `go test -count=1 ./internal/migration`. Each run creates and drops a
 uniquely named database. Without this variable the integration test skips.
+
+## Engine revision 2
+
+Run migrate apply on a version 1 database even when YAML is unchanged.
+The upgrade creates placement, history and outbox storage without duplicating
+the configuration revision. Each record may have one unfinished placement
+per board. Positions are unique within an active board stage. Completed rows
+keep their local data and position. Each record version has one history entry.
+Its UUID groups ordered outbox events. Delivery workers are planned.

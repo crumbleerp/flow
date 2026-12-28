@@ -17,6 +17,9 @@ import (
 //go:embed core.sql
 var core string
 
+//go:embed placements.sql
+var placements string
+
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
 	y, other := json.Marshal(b)
@@ -60,13 +63,15 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
 				return err
 			}
-			if version != 1 {
+			if version == 1 {
+				plan = append(plan, strings.TrimSpace(placements))
+			} else if version != 2 {
 				return fmt.Errorf("unsupported database version %d", version)
 			}
 			var saved []byte
@@ -82,7 +87,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if old.Version != d.Version {
 				return errors.New("incompatible configuration version")
 			}
-			if same(old, d) {
+			if same(old, d) && len(plan) == 0 {
 				return nil
 			}
 		}
@@ -92,7 +97,10 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 		}
 		plan = append(plan, ddl...)
 		statements := plan
-		plan = append(plan, "Save configuration revision")
+		save := !same(old, d)
+		if save {
+			plan = append(plan, "Save configuration revision")
+		}
 		if !apply {
 			return nil
 		}
@@ -100,6 +108,9 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			if _, err := tx.Exec(ctx, sql); err != nil {
 				return err
 			}
+		}
+		if !save {
+			return nil
 		}
 		_, err = tx.Exec(ctx, "INSERT INTO flow.revisions (definition) VALUES ($1)", raw)
 		return err

@@ -1,47 +1,17 @@
 package migration
 
 import (
-	"context"
 	"github.com/crumbleerp/flow/config"
+	"github.com/crumbleerp/flow/internal/testdb"
 	"github.com/crumbleerp/flow/schema"
 	"github.com/jackc/pgx/v5"
-	"os"
 	"sync"
 	"testing"
 )
 
 func TestPostgres(t *testing.T) {
-	url := os.Getenv("FLOW_TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("set FLOW_TEST_DATABASE_URL to test PostgreSQL")
-	}
 	ctx := t.Context()
-	admin, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer admin.Close(ctx)
-	var name string
-	if err = admin.QueryRow(ctx, "SELECT 'flow_test_' || replace(uuidv7()::text,'-','')").Scan(&name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = admin.Exec(ctx, "CREATE DATABASE "+column(name)); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if _, err := admin.Exec(context.Background(), "DROP DATABASE "+column(name)); err != nil {
-			t.Error(err)
-		}
-	}()
-	connect := func() *pgx.Conn {
-		cfg := admin.Config().Copy()
-		cfg.Database = name
-		c, err := pgx.ConnectConfig(ctx, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
-	}
+	connect := testdb.New(t)
 	c := connect()
 	defer c.Close(ctx)
 	d, err := config.Load("../../examples/sales/flow.yaml")
@@ -105,4 +75,30 @@ func TestPostgres(t *testing.T) {
 		t.Fatal("unsafe drop allowed")
 	}
 	check("SELECT count(*)=2 FROM flow.revisions")
+}
+
+func TestUpgrade(t *testing.T) {
+	ctx := t.Context()
+	c := testdb.New(t)()
+	defer c.Close(ctx)
+	d, err := config.Load("../../examples/sales/flow.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, core); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, "INSERT INTO flow.revisions(definition) VALUES($1)", d); err != nil {
+		t.Fatal(err)
+	}
+	for _, apply := range []bool{false, true} {
+		plan, err := Run(ctx, c, d, apply)
+		if err != nil || len(plan) != 1 {
+			t.Fatalf("upgrade %v: %v %v", apply, plan, err)
+		}
+	}
+	var ok bool
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=2").Scan(&ok); err != nil || !ok {
+		t.Fatal("unexpected revision after upgrade", err)
+	}
 }
