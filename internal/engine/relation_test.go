@@ -171,3 +171,49 @@ func TestRelationPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestHiddenNeighbors(t *testing.T) {
+	a, c := setup(t)
+	ctx := t.Context()
+	d, err := config.Load("../../examples/sales/relations.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Roles["limited"] = schema.Role{
+		Boards:  map[string]schema.Grant{"sales": {Allow: []string{"view", "events", "link"}, Where: "record.amount < 1000"}},
+		Records: map[string]schema.Columns{"lead": {View: []string{"name"}}},
+	}
+	if _, err = migration.Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	key, err := a.Login(ctx, flow.Login{External: "limited", Assign: []string{"limited"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := a.WithKey(key.Secret)
+	root := lead(t, a, "", 10)
+	hidden := lead(t, a, root, 2000)
+	visible := lead(t, a, root, 15)
+	links, err := u.Relations(ctx, root, flow.Links{Kind: "children", Limit: 1})
+	if err != nil || len(links) != 1 || links[0].Source != visible {
+		t.Fatal(links, err)
+	}
+	rows, err := u.Records("sales").Query().Linked(root, "children").Limit(1).Get(ctx)
+	if err != nil || len(rows) != 1 || rows[0].ID != visible || len(rows[0].Fields) != 1 || rows[0].Fields["name"] != "task" {
+		t.Fatal(rows, err)
+	}
+	events, err := u.Events(ctx, flow.Filter{Name: "relation.*", Record: root}, 0, 10)
+	if err != nil || len(events) != 1 || events[0].Relation != links[0].ID {
+		t.Fatal(events, err)
+	}
+	if _, err = u.Relations(ctx, hidden, flow.Links{}); !errors.Is(err, flow.ErrMissing) {
+		t.Fatal(err)
+	}
+	private, err := a.Relations(ctx, hidden, flow.Links{})
+	if err != nil || len(private) != 1 {
+		t.Fatal(private, err)
+	}
+	if _, err = u.Unlink(ctx, private[0].ID); !errors.Is(err, flow.ErrMissing) {
+		t.Fatal(err)
+	}
+}
