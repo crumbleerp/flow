@@ -62,3 +62,17 @@ placements and previously applied definitions. A parent placement has at most
 one current visit. Each visit records the exact configuration revision.
 Branches reference child placement IDs, watched inputs and completion outcomes.
 The upgrade does not open portals retroactively.
+
+## Engine revision 4
+
+Apply before starting event consumers. The upgrade preserves existing outbox
+IDs and payloads. Historical rows receive cursors by record ID, version and
+ordinal. Commit order across old records cannot be reconstructed. Old rows
+have no board, stage, placement or visit metadata. The backfill locks the
+outbox while it runs. Plan a maintenance window for a large backlog.
+
+New commands reserve one cursor range in flow.stream immediately before
+commit. This serializes the final outbox writes across the instance and
+prevents a later cursor becoming visible before an earlier one. Rollback
+releases the allocation. Each durable consumer has an independent row in
+flow.subscriptions. A global delivered timestamp cannot track multiple readers.

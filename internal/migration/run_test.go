@@ -98,12 +98,12 @@ func TestUpgrade(t *testing.T) {
 	}
 	for _, apply := range []bool{false, true} {
 		plan, err := Run(ctx, c, d, apply)
-		if err != nil || len(plan) != 2 {
+		if err != nil || len(plan) != Version-1 {
 			t.Fatalf("upgrade %v: %v %v", apply, plan, err)
 		}
 	}
 	var ok bool
-	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=3").Scan(&ok); err != nil || !ok {
+	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.revisions)=1 AND (SELECT max(version) FROM flow.migrations)=4").Scan(&ok); err != nil || !ok {
 		t.Fatal("unexpected revision after upgrade", err)
 	}
 }
@@ -126,11 +126,39 @@ func TestUpgradePlacements(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan, err := Run(ctx, c, d, true)
-	if err != nil || len(plan) != 1 {
+	if err != nil || len(plan) != Version-2 {
 		t.Fatal(plan, err)
 	}
 	var ok bool
 	if err = c.QueryRow(ctx, "SELECT (SELECT count(*) FROM flow.placements)=1 AND (SELECT count(*) FROM flow.visits)=0 AND (SELECT count(*) FROM flow.revisions)=1").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
+	}
+}
+
+func TestEventUpgrade(t *testing.T) {
+	ctx := t.Context()
+	c := testdb.New(t)()
+	defer c.Close(ctx)
+	d, err := config.Load("../../examples/sales/flow.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, core+placements+portals); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, "INSERT INTO flow.revisions(definition) VALUES($1)", d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Exec(ctx, `WITH r AS (INSERT INTO flow.records(schema) VALUES ('lead') RETURNING id),
+ h AS (INSERT INTO flow.history(record,version,actor,changes) SELECT id,1,'test','{}' FROM r RETURNING id)
+ INSERT INTO flow.outbox(operation,ordinal,event,payload) SELECT id,n,'test.old','{}' FROM h,unnest(ARRAY[2,1]) n`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Run(ctx, c, d, true); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err = c.QueryRow(ctx, "SELECT bool_and(ordinal=cursor) AND (SELECT cursor FROM flow.stream)=2 FROM flow.outbox").Scan(&ok); err != nil || !ok {
+		t.Fatal(ok, err)
 	}
 }

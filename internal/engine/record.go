@@ -170,7 +170,12 @@ func (s session) log(ctx context.Context, r Record, changes any, events ...strin
 	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
 		return err
 	}
-	_, err := s.Exec(ctx, `INSERT INTO flow.outbox(operation,ordinal,event,payload)
- SELECT $1,n,event,$2 FROM unnest($3::text[]) WITH ORDINALITY AS e(event,n)`, op, changes, events)
+	// Serialize only the final allocation and insert. A sequence alone allows
+	// a later cursor to commit first, causing consumers to skip earlier events.
+	_, err := s.Exec(ctx, `WITH batch AS (
+ UPDATE flow.stream SET cursor=cursor+cardinality($3::text[]) RETURNING cursor-cardinality($3::text[]) AS base
+ )
+ INSERT INTO flow.outbox(operation,ordinal,event,payload,cursor)
+ SELECT $1,n,event,$2,batch.base+n FROM batch,unnest($3::text[]) WITH ORDINALITY AS e(event,n)`, op, changes, events)
 	return err
 }
