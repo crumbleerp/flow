@@ -18,7 +18,7 @@ with #2B2B3B. Use the standalone symbol for compact placements.
 
 ## Repository banner
 
-[header.png](../header.png) is a 2000 × 700 illustration of parallel contract reviews.
+[header.png](assets/header.png) is a 2000 × 700 illustration of parallel contract reviews.
 Use 50 px panel headers and 184 × 60 px nodes. Center each icon and label
 as a group inside its node. Headers and nodes use Google Sans at 20 px with
 weight 550. Code uses Google Sans Code at 18 px with 27 px line spacing.

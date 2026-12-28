@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="header.png" alt="Flow — YAML-driven headless workflow engine, made by Crumble and xlsft" width="100%" />
+  <img src="docs/assets/header.png" alt="Flow — YAML-driven headless workflow engine, made by Crumble and xlsft" width="100%" />
 </p>
 
 <h1 align="center">Flow</h1>
