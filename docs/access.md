@@ -50,14 +50,14 @@ fragment for a manager who can edit assigned requests and view the design board.
 ~~~yaml
 roles:
   reader:
-    pipelines:
+    boards:
       design: [view]
     records:
       request:
         view: [title, status]
   manager:
     extends: [reader]
-    pipelines:
+    boards:
       inbox:
         allow: [view, edit, move]
         where: 'record.manager == actor.id'
@@ -131,7 +131,7 @@ them first. A misspelled profile never falls back to the default.
 | --- | --- | --- |
 | `roles.<id>` | Optional object | Defines a custom role. The ID admin is reserved. An unknown role reference is an error. |
 | `roles.<id>.extends` | String list, default empty | Union inherited grants. Reject missing parents and direct or indirect cycles. |
-| `roles.<id>.pipelines.<id>` | Action list, wildcard or rule, omitted denies | Actions on one pipeline. A pipeline wildcard does not grant global archive, deletion or key management. |
+| `roles.<id>.boards.<id>` | Action list, wildcard or rule, omitted denies | Actions on one pipeline. A pipeline wildcard does not grant global archive, deletion or key management. |
 | `…allow` | Required action list in rule form | Actions such as create, view, edit, move. Reject unknown actions and empty strings. |
 | `…where` | Boolean expression, omitted unrestricted within the grant | Restricts this grant to matching records. Validate field types and reject unsupported SQL predicates. |
 | `roles.<id>.records.<schema>.view` | Field list, default empty | Readable common fields for records accessible through the pipeline. |

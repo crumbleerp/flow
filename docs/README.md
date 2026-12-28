@@ -30,7 +30,7 @@ placement for the same record in another pipeline. A subtask has its own record
 ID. A reply has its own comment ID and inherits its thread’s scope. A record can hold files without a thread.
 
 Examples are fragments unless stated otherwise. Field paths such as
-`roles.<role>.pipelines.<id>` use angle brackets for user-defined keys. Quote
+`roles.<role>.boards.<id>` use angle brackets for user-defined keys. Quote
 `"*"` in YAML. Examples use lowercase string IDs consistently across adapters.
 The [contributor guide](../AGENTS.md) defines the documentation and test checks
 for each change.

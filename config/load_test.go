@@ -76,3 +76,18 @@ func TestRoutes(t *testing.T) {
 		t.Fatal(stages)
 	}
 }
+
+func TestAccess(t *testing.T) {
+	if _, err := config.Load("../examples/sales/access.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{
+		"roles: {admin: {}}", "roles: {r: {extends: [admin]}}", "roles: {a: {extends: [b]}, b: {extends: [a]}}",
+		"roles: {r: {boards: {missing: '*'}}}", "roles: {r: {records: {lead: {view: [missing]}}}}",
+		"services: {bot: {roles: [admin]}}", "services: {bot: {roles: [], ttl: -1h}}",
+	} {
+		if _, err := config.Load(file(t, t.TempDir(), "flow.yaml", base+body)); err == nil || !strings.Contains(err.Error(), "flow.yaml:") {
+			t.Fatal(body, err)
+		}
+	}
+}

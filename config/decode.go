@@ -37,6 +37,14 @@ func walk(file string, paths map[string]source, n *yaml.Node, path string, t ref
 			return fail("expected a literal, quote dates and timestamps")
 		}
 	}
+	if t == reflect.TypeFor[schema.Grant]() && (n.ShortTag() == "!!seq" || n.Value == "*" && n.ShortTag() == "!!str") {
+		val := *n
+		if val.Kind == yaml.ScalarNode {
+			item := val
+			val = yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{&item}, Line: n.Line, Column: n.Column}
+		}
+		*n = yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Line: n.Line, Column: n.Column, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!str", Value: "allow"}, &val}}
+	}
 	switch t.Kind() {
 	case reflect.Struct, reflect.Map:
 		if n.Kind != yaml.MappingNode || n.ShortTag() != "!!map" {

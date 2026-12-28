@@ -30,15 +30,17 @@ type loader struct {
 	def   schema.Definition
 }
 type document struct {
-	Version int
-	Include []string
-	Schemas map[string]schema.Schema
-	Boards  map[string]schema.Board
+	Version  int
+	Include  []string
+	Schemas  map[string]schema.Schema
+	Boards   map[string]schema.Board
+	Roles    map[string]schema.Role
+	Services map[string]schema.Service
 }
 
 // Load reads a root file and its includes. Paths are relative to the including file.
 func Load(file string) (schema.Definition, error) {
-	l := loader{paths: map[string]source{}, seen: map[string]bool{}, def: schema.Definition{Version: 1, Schemas: map[string]schema.Schema{}, Boards: map[string]schema.Board{}}}
+	l := loader{paths: map[string]source{}, seen: map[string]bool{}, def: schema.Definition{Version: 1, Roles: map[string]schema.Role{}, Services: map[string]schema.Service{}, Schemas: map[string]schema.Schema{}, Boards: map[string]schema.Board{}}}
 	if err := l.read(file, true); err != nil {
 		return schema.Definition{}, err
 	}
@@ -111,7 +113,7 @@ func (l *loader) read(file string, root bool) error {
 		if path == "" || path == "include" || strings.HasPrefix(path, "include[") {
 			continue
 		}
-		if path == "schemas" || path == "boards" {
+		if path == "schemas" || path == "boards" || path == "roles" || path == "services" {
 			if _, ok := l.paths[path]; ok {
 				continue
 			}
@@ -121,6 +123,8 @@ func (l *loader) read(file string, root bool) error {
 		}
 		l.paths[path] = pos
 	}
+	maps.Copy(l.def.Roles, cfg.Roles)
+	maps.Copy(l.def.Services, cfg.Services)
 	for k, v := range cfg.Schemas {
 		l.def.Schemas[k] = v
 	}

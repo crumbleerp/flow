@@ -29,16 +29,22 @@ type token struct {
 type parser struct {
 	tokens []token
 	fields Fields
+	actor  string
 }
 
 var lexeme = regexp.MustCompile(`^(?:"(?:[^"\\]|\\.)*"|[a-zA-Z_][a-zA-Z0-9_]*|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|==|!=|>=|<=|&&|\|\||[!><(),.\[\]])`)
 
 // Compile resolves every field before returning, including short-circuited branches.
 func Compile(source string, fields Fields) (Predicate, error) {
+	return CompileFor(source, fields, "")
+}
+
+// CompileFor binds actor.id as a string literal in authorization rules.
+func CompileFor(source string, fields Fields, actor string) (Predicate, error) {
 	if len(source) > 16384 || !utf8.ValidString(source) {
 		return Predicate{}, fmt.Errorf("expected UTF-8 expression up to 16384 bytes")
 	}
-	p := parser{fields: fields}
+	p := parser{fields: fields, actor: actor}
 	for rest := source; ; {
 		rest = strings.TrimLeft(rest, " \n\r\t")
 		offset := len(source) - len(rest) + 1
@@ -142,6 +148,11 @@ func (p *parser) atom() (*node, error) {
 			return nil, err
 		}
 		return p.make(t, n)
+	case "actor":
+		if p.actor == "" || !p.accept(".") || !p.accept("id") {
+			return nil, p.fail("expected actor.id in access rule")
+		}
+		return &node{op: "literal", kind: "string", value: p.actor}, nil
 	case "record":
 		if !p.accept(".") {
 			return nil, p.fail("expected record.field")

@@ -1,0 +1,23 @@
+include: [flow.yaml]
+roles:
+  reader:
+    boards:
+      sales: [view]
+    records:
+      lead:
+        view: [name, status]
+  manager:
+    extends: [reader]
+    boards:
+      sales:
+        allow: [view, create, edit, move, events]
+        where: 'record.amount < 1000'
+    records:
+      lead:
+        view: [name, amount, status]
+        edit: [name, amount]
+services:
+  website:
+    roles: [reader, manager]
+    default: reader
+    ttl: 1h
