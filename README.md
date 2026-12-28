@@ -18,7 +18,7 @@
 ## Try Flow
 
 The first milestone compiles YAML and applies additive PostgreSQL migrations.
-[Embedded Go](docs/records.md) supports record lifecycle, movement and manual order. [Portals](docs/portals.md) support nested and parallel reviews. [Relations](docs/relations.md) connect independent tasks and dependencies. [Identity and permissions](docs/access.md) apply to records and [event subscriptions](docs/events.md) in Go and the CLI. [GraphQL](docs/graphql.md) generates a permission-aware schema from the active configuration. [Discussions](docs/discussion.md) support threaded comments and reactions. [Attachments](docs/attachments.md) use optional S3 storage for direct card files and private message media. SDKs are planned.
+[Embedded Go](docs/records.md) supports record lifecycle, movement and manual order. [Portals](docs/portals.md) support nested and parallel reviews. [Relations](docs/relations.md) connect independent tasks and dependencies. [Identity and permissions](docs/access.md) apply to records and [event subscriptions](docs/events.md) in Go and the CLI. [GraphQL](docs/graphql.md) generates a permission-aware schema from the active configuration. [Discussions](docs/discussion.md) support threaded comments and reactions. [Attachments](docs/attachments.md) use optional S3 storage for direct card files and private message media. The [TypeScript SDK and Nuxt module](docs/clients.md) use session introspection and support build-time types in Nuxt.
 
 With Go 1.26.3 or later, validate the included sales workflow offline.
 

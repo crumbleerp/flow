@@ -98,3 +98,61 @@ then post a part with attachment set to the returned ID. The lower-level
 upload(scope, {name, type, size}) and confirm(id) support custom transfers.
 get(id) reads metadata on flow.attachments. Direct PUT uses native fetch
 without the GraphQL token. See [storage](attachments.md) and [GraphQL](graphql.md).
+
+## Nuxt 4
+
+Register the workspace package in nuxt.config.ts.
+
+~~~ts
+export default defineNuxtConfig({
+  modules: ['@crumbleerp/flow-nuxt'],
+  flow: { endpoint: 'https://flow.example.org/graphql', types: true },
+})
+~~~
+
+- `flow.endpoint` is an optional string. Set it or the private
+  `runtimeConfig.flow.endpoint` (takes precedence). Override either with
+  `NUXT_FLOW_ENDPOINT`. An empty endpoint without an override fails with
+  HTTP 500 when the server creates a client.
+- `flow.types` is an optional boolean. By default discovery runs when
+  `FLOW_TYPE_TOKEN` is present. Setting true requires both the endpoint
+  and a discovery token at prepare or build time. Invalid credentials or
+  an unreachable server fail discovery. Set false to skip it and keep
+  runtime validation with string names.
+- Supply `FLOW_TYPE_TOKEN` only in the build environment. Choose a role
+  that can see the intended schema. Run `pnpm exec nuxt prepare` after
+  schema or permission changes to refresh `.nuxt/types/flow.d.ts`. It
+  describes board and stage names, readable and writable fields, enum
+  values and sorting. A narrower user session may reject an operation
+  that passed type checking.
+
+In server/api/sales.get.ts the server auto-import accepts the current H3 event.
+
+~~~ts
+export default defineEventHandler(event =>
+  useFlow(event).records('sales').where('amount', '>=', 100).get()
+)
+~~~
+
+`useFlow(event)` reads the incoming Bearer token. For external login pass
+`useFlow(event, token)` with the user's Flow session string instead.
+An absent or empty session returns HTTP 401. The build credential is never
+a fallback. The module reuses a client only within the same request and
+session. Call the server route from browser code.
+
+## Checking both packages
+
+From sdk with Node 24 and pnpm 11.8.0 run the following commands.
+
+~~~sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+~~~
+
+Live tests write records and comments. Use a disposable Flow instance with
+examples/sales/files.yaml. Set FLOW_TEST_ENDPOINT to its GraphQL URL,
+FLOW_TEST_TOKEN to an admin session and FLOW_TEST_READER to a reader
+session. Without these three values the live cases are skipped.
