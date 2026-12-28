@@ -1,15 +1,17 @@
-// Package migration plans and applies additive changes to a dedicated Flow database.
+// Package migration plans and applies configuration changes to a dedicated Flow database.
 package migration
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/crumbleerp/flow/config"
 	"github.com/crumbleerp/flow/schema"
 	"github.com/jackc/pgx/v5"
 )
@@ -41,7 +43,13 @@ var comments string
 //go:embed files.sql
 var files string
 
-const Version = 9
+//go:embed transition.sql
+var auditTransition string
+
+//go:embed revisions.sql
+var revisions string
+
+const Version = 10
 
 func same[T any](a, b T) bool {
 	x, err := json.Marshal(a)
@@ -51,12 +59,26 @@ func same[T any](a, b T) bool {
 
 // Run recomputes the plan in the same transaction that will execute it.
 func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) ([]string, error) {
+	return RunWith(ctx, conn, d, apply, nil)
+}
+
+// RunWith checks an explicit transition against the installed configuration.
+func RunWith(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool, m *config.Migration) ([]string, error) {
 	if err := d.Validate(); err != nil {
 		return nil, err
 	}
 	raw, err := json.Marshal(d)
 	if err != nil {
 		return nil, err
+	}
+	var fingerprint []byte
+	if m != nil {
+		data, err := json.Marshal(m)
+		if err != nil {
+			return nil, err
+		}
+		hash := sha256.Sum256(data)
+		fingerprint = hash[:]
 	}
 	opts := pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}
 	if apply {
@@ -80,11 +102,12 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 			return err
 		}
 		var old schema.Definition
+		var revision int64
 		if !installed {
 			if busy {
 				return errors.New("data namespace already exists, use a dedicated database")
 			}
-			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations), strings.TrimSpace(comments), strings.TrimSpace(files))
+			plan = append(plan, strings.TrimSpace(core), strings.TrimSpace(placements), strings.TrimSpace(portals), strings.TrimSpace(events), strings.TrimSpace(identity), strings.TrimSpace(audit), strings.TrimSpace(relations), strings.TrimSpace(comments), strings.TrimSpace(files), strings.TrimSpace(revisions))
 		} else {
 			var version int
 			if err := tx.QueryRow(ctx, "SELECT max(version) FROM flow.migrations").Scan(&version); err != nil {
@@ -127,6 +150,9 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 					return errors.New("storage.s3: migrate existing objects before changing the storage location")
 				}
 			}
+			if version < 10 {
+				plan = append(plan, strings.TrimSpace(revisions))
+			}
 			if version >= 8 {
 				rows, err := tx.Query(ctx, "SELECT DISTINCT target FROM flow.comments WHERE scope='service'")
 				if err != nil {
@@ -143,7 +169,7 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 				}
 			}
 			var saved []byte
-			if err := tx.QueryRow(ctx, "SELECT definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&saved); err != nil {
+			if err := tx.QueryRow(ctx, "SELECT revision,definition FROM flow.revisions ORDER BY revision DESC LIMIT 1").Scan(&revision, &saved); err != nil {
 				return err
 			}
 			dec := json.NewDecoder(bytes.NewReader(saved))
@@ -156,23 +182,58 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 				return errors.New("incompatible configuration version")
 			}
 			if same(old, d) && len(plan) == 0 {
-				return nil
+				if m == nil {
+					return nil
+				}
+				var applied []byte
+				if err := tx.QueryRow(ctx, "SELECT transition FROM flow.revisions WHERE revision=$1", revision).Scan(&applied); err != nil {
+					return err
+				}
+				if bytes.Equal(applied, fingerprint) {
+					return nil
+				}
 			}
+		}
+		save := m != nil || !same(old, d)
+		system := plan
+		tr := transition{old: old, next: d}
+		if m != nil {
+			if !installed || len(plan) != 0 {
+				return errors.New("install or upgrade the engine before applying a transition")
+			}
+			if int64(m.From) != revision || len(m.Migrations) == 0 {
+				return fmt.Errorf("expected migration from revision %d with at least one step", revision)
+			}
+			if err := tr.compile(*m); err != nil {
+				return err
+			}
+			if err := tr.pending(ctx, tx); err != nil {
+				return err
+			}
+			plan = tr.labels
 		}
 		ddl, err := changes(old, d)
 		if err != nil {
 			return err
 		}
 		plan = append(plan, ddl...)
-		statements := plan
-		save := !same(old, d)
 		if save {
 			plan = append(plan, "Save configuration revision")
 		}
 		if !apply {
 			return nil
 		}
-		for _, sql := range statements {
+		if m != nil {
+			if _, err := tx.Exec(ctx, "CREATE TEMP TABLE flow_changes(seq bigint GENERATED ALWAYS AS IDENTITY,record uuid,change jsonb) ON COMMIT DROP"); err != nil {
+				return err
+			}
+			for _, step := range tr.steps {
+				if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+					return err
+				}
+			}
+		}
+		for _, sql := range append(system, ddl...) {
 			if _, err := tx.Exec(ctx, sql); err != nil {
 				return err
 			}
@@ -180,7 +241,14 @@ func Run(ctx context.Context, conn *pgx.Conn, d schema.Definition, apply bool) (
 		if !save {
 			return nil
 		}
-		_, err = tx.Exec(ctx, "INSERT INTO flow.revisions (definition) VALUES ($1)", raw)
+		var target int64
+		err = tx.QueryRow(ctx, "INSERT INTO flow.revisions (definition,transition) VALUES ($1,$2) RETURNING revision", raw, fingerprint).Scan(&target)
+		if err == nil && m != nil {
+			if _, err := tx.Exec(ctx, auditTransition, revision, target); err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, "NOTIFY flow_events")
+		}
 		return err
 	})
 	if err != nil {

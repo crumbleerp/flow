@@ -36,8 +36,8 @@ Start with an empty database. Add schemas, new boards, optional fields and
 append indexes. Existing rows retain null for a new optional field. Removal,
 renaming, changes to existing boards, fields or indexes, and adding required
 fields to existing schemas stop the migration. Restore the previous definition
-to unblock validation of an additive plan. Explicit data transformations and
-backfills are planned. Never erase the revision history to bypass a refusal.
+to unblock validation of an additive plan. Use [transition files](#transition-files) to opt into
+field renames, stage transfers and backfills. Never erase the revision history to bypass a refusal.
 
 ## Integration tests
 
@@ -115,6 +115,15 @@ Removing storage disables access without losing metadata. Re-enabling requires
 the same S3 configuration while any unpurged object exists. Moving files to
 a different location requires an explicit data migration.
 
+## Engine revision 10
+
+Upgrade with the currently installed YAML before running a transition.
+This adds a nullable fingerprint to flow.revisions. Existing revisions keep
+their IDs and definitions. Applying the same target and the same transition
+again is a no-op. A different transition against a stale revision fails,
+even for a data-only backfill. PostgreSQL assigns the target revision.
+Never assume IDs are consecutive after an aborted transaction.
+
 ## Transition files
 
 A transition is a separate, single YAML document loaded by
@@ -138,3 +147,45 @@ migrations:
 | `rename` | `field` is the original string `schema.key`. `to` is the new field key within that schema. |
 | `move` | `board` is the board ID. `from` and `to` are distinct stage IDs on that board. All three are strings. |
 | `fill` | `field` is a string `schema.key`. `value` is a literal matching the target field. False, zero, empty strings and empty arrays are values. |
+
+### Execution and safeguards
+
+The target YAML must pass ordinary validation before planning. Run operations
+in list order. A plan checks definitions, indexes, source revision and portal
+routes in a read-only snapshot. The plan omits fill literals. Apply repeats
+the checks while holding the exclusive engine lock. It requires permission
+to create temporary tables. Large backfills block other Flow transactions
+and can generate substantial WAL. Schedule a maintenance window and take a
+backup. PostgreSQL checks actual uniqueness and foreign keys during apply.
+Any failure rolls back all steps, history, events and the target revision.
+
+- Rename requires the same field definition at a previously unused destination.
+  Remove the old name from the target and update every reference, including
+  index columns and permissions. PostgreSQL preserves existing index and
+  reference bindings. No expression text is rewritten.
+- Fill updates only SQL NULL. A new field is added as nullable, populated,
+  then made required if configured. An existing optional field can become
+  required while retaining its other settings. A fill alone can also run
+  against an unchanged definition. Defaults still govern future records.
+  Value validation follows field rules, including enum membership, array
+  items and numeric bounds. Existing false, zero and empty values survive.
+- Move requires removing the source stage. It places active cards after the
+  destination queue in original order, preserving positions when the queue
+  is empty. Completed placements retain completion timestamps. Placement IDs,
+  local data and associations stay intact. Movement during migration does
+  not run guards, notifications or stage effects. Plan business field updates
+  separately. Each removed stage needs its own mapping. Check the target
+  board carefully as its new routes and actions take effect on the next
+  command. Other boards must remain unchanged apart from mapped portal entry
+  IDs. Removing a board or changing its record schema fails.
+- Mapped stages must preserve outcomes and portal contracts. Active visits
+  and departed visits with pending children follow the mapped stage. The
+  original visit revision remains available. Pending children must still
+  have a path to an outcome. Closed, departed visits retain their history.
+  A new revision prevents reuse of results from older definitions.
+- Archived and deleted records participate without changing lifecycle state.
+  Each affected record gets one version increment and one history entry per
+  transition, even if several steps touched it. Renames count non-null values.
+  A concurrent edit with a stale version must reload. Old event payloads and
+  historical names are immutable. Update external filters and regenerate
+  Nuxt declarations after a rename. There is no automatic reverse migration.

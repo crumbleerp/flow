@@ -99,13 +99,29 @@ func (r Portal) validate(path string, b Board, s Schema) error {
 	if !stages[r.Stage].Entry.Portal {
 		return invalid(path+".stage", "target must allow portal entry")
 	}
-	pending := []string{r.Stage}
-	reached := map[string]bool{r.Stage: true}
+	if !reachable(stages, r.Stage) {
+		return invalid(path+".stage", "no reachable outcome")
+	}
+	return nil
+}
+
+// CanFinish checks both sides of transitions starting at an existing placement.
+func (b Board) CanFinish(id string) bool {
+	stages := map[string]Stage{}
+	for _, s := range b.Stages {
+		stages[s.ID] = s
+	}
+	return reachable(stages, id)
+}
+
+func reachable(stages map[string]Stage, id string) bool {
+	pending := []string{id}
+	reached := map[string]bool{id: true}
 	for len(pending) > 0 {
 		st := stages[pending[0]]
 		pending = pending[1:]
 		if st.Outcome != "" {
-			return nil
+			return true
 		}
 		for _, to := range st.To {
 			from := stages[to].From
@@ -115,5 +131,5 @@ func (r Portal) validate(path string, b Board, s Schema) error {
 			}
 		}
 	}
-	return invalid(path+".stage", "no reachable outcome")
+	return false
 }

@@ -1,6 +1,6 @@
 # Events
 
-Use [database revision 9](migrations.md#engine-revision-9). The trusted host
+Use [database revision 10](migrations.md#engine-revision-10). The trusted host
 and admin can read the full stream. Filters narrow the stream within the
 [session permissions](access.md). A restricted session must have both view
 and events on a currently visible active placement matching the event board.
@@ -166,3 +166,13 @@ attachment.created and attachment.deleted carry the attachment UUID in
 Event.Attachment. The payload contains only scope and target. Card events
 require view, files and events on the same active placement. No signed
 URLs, filenames, credentials or object paths are persisted in events.
+
+## Migration events
+
+An explicit [transition](migrations.md#transition-files) emits one record-wide
+`record.migrated` per changed record in the same transaction. Its version is
+the resulting record version. The trusted payload contains integer `from`
+and `to` configuration revisions and a `steps` array of affected field paths
+(`rename` and `to`, or `fill`) or stage mappings (`board`, `from`, `to`).
+It excludes literal values. Reload the record on receipt. Normal movement
+and field events are not synthesized for bulk migrations.
