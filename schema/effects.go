@@ -69,9 +69,25 @@ func (e Effects) validate(path string, s Schema, hasSource bool) error {
 		}
 	}
 	for i, name := range e.Emit {
+		if systemEvent(name) {
+			return invalid(path+".emit", "reserved system event "+name)
+		}
 		if !eventName.MatchString(name) || slices.Contains(e.Emit[:i], name) {
 			return invalid(path+".emit", "expected distinct dotted event names")
 		}
 	}
 	return nil
+}
+
+func systemEvent(name string) bool {
+	switch name {
+	case "record.created", "record.updated", "record.deleted", "record.archived", "record.restored",
+		"placement.created", "placement.moved", "placement.reordered", "placement.completed",
+		"stage.entered", "stage.exited", "field.changed", "portal.completed", "portal.opened", "portal.reused",
+		"identity.granted", "key.created", "key.revoked", "key.rotated", "relation.created", "relation.deleted",
+		"comment.created", "comment.edited", "comment.deleted", "comment.reacted", "comment.unreacted",
+		"thread.pinned", "thread.unpinned", "thread.resolved", "thread.reopened":
+		return true
+	}
+	return false
 }

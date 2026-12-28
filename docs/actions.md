@@ -49,3 +49,7 @@ branches and automatic moves. Each destination guard sees prior effects.
 A failed guard aborts the entire command, including the triggering child
 completion. Automatic moves share the same record version, history entry
 and outbox operation. Use a decision stage to evaluate business outcomes.
+
+Built-in event names are reserved. For example, emitting record.deleted
+from an entry effect fails validation. Use a domain name such as task.started.
+Revalidate and apply a corrected definition if upgrading an existing workflow.
