@@ -18,7 +18,7 @@ A plan may succeed where actual data violates a new constraint during apply.
   literals are retained. Never put secrets in defaults or effects.
 - `flow.records` stores a UUIDv7 primary key, schema discriminator, write
   version starting at 1, creation and update timestamps and nullable archive
-  and deletion timestamps. Record operations are planned.
+  and deletion timestamps. See [records](records.md) for embedded operations.
 - `data.<schema>` uses the shared ID and a generated discriminator. A composite
   foreign key prevents attaching the wrong schema. References point at
   typed rows. Reference constraints are added after all tables exist.
@@ -27,7 +27,7 @@ A plan may succeed where actual data violates a new constraint during apply.
   and reference uses uuid. Arrays use the matching native array type. Required,
   enum membership, minimum, object shape and index uniqueness use database
   constraints. Email syntax and managed writes belong to the application.
-  Default literals are stored in the revision for future creation, without
+  Default literals are stored in the revision for creation, without
   SQL defaults or backfills. Boards are stored as metadata only.
 
 ## Allowed changes

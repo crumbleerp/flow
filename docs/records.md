@@ -1,0 +1,47 @@
+# Embedded records
+
+**Implemented for trusted Go hosts.** The caller has database-level privileges.
+Do not expose this interface to untrusted users. Identity and key authorization
+are planned. The PostgreSQL role is the current audit actor.
+
+Apply the [sales example](cli.md) first. Use the applied revision even if the
+local YAML has changed. One App owns a concurrency-safe connection pool.
+
+~~~go
+app, err := flow.Open(ctx, databaseURL)
+if err != nil {
+    return err
+}
+defer app.Close()
+
+lead, err := app.Records("sales").Create(ctx, flow.Create{
+    Fields: flow.Fields{"name": "Alex", "email": "alex@example.org"},
+})
+if err != nil {
+    return err
+}
+saved, err := app.Get(ctx, lead.ID)
+~~~
+
+## Contract
+
+| Field | Type and default | Meaning |
+| --- | --- | --- |
+| Records(board) | Required board key | Select the applied board and its shared schema. |
+| Create.Stage | String, omitted uses initial | Requires entry.create even for explicit stages. An absent default without a stage fails with ErrEntry. |
+| Create.Fields | Map, empty | Bare field names and typed Go values. Unknown, null and managed inputs fail. Use strings for timestamps and UUIDs, []any for arrays, map[string]any for objects. |
+| Record.ID | flow.ID | PostgreSQL UUIDv7 shared by all placements. |
+| Record.Schema | String | Applied schema key. |
+| Record.Version | int64, starts at 1 | Optimistic concurrency token. |
+| Record.Fields | Map | Persisted values. Numbers read as json.Number. Absent optional fields are omitted. |
+| Record.Placements | List | Active placements in board order. Each has a UUIDv7 ID, Board, Stage and opaque decimal Position string. |
+
+Creation applies defaults, checks direct inputs, applies entry assignments,
+then checks required fields. False and zero are present. A duplicate unique
+value returns ErrConflict. For example, a direct sales creation at accepted
+returns ErrEntry. Inspect schema.Error with errors.As for invalid field paths.
+Get excludes archived and deleted records. Missing records return ErrMissing.
+
+The transaction creates both record rows, appends a placement and stores
+history with ordered record.created, placement.created and stage.entered events.
+A failed write rolls back the entire command. Event delivery is pending.

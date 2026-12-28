@@ -2,6 +2,9 @@ package testdb
 
 import (
 	"context"
+	"net/url"
+	"strings"
+
 	"github.com/jackc/pgx/v5"
 	"os"
 	"testing"
@@ -39,4 +42,19 @@ func New(t *testing.T) func() *pgx.Conn {
 		}
 		return c
 	}
+}
+
+func URL(c *pgx.Conn) string {
+	cfg := c.Config()
+	dsn := cfg.ConnString()
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+		u, _ := url.Parse(dsn)
+		u.Path = "/" + cfg.Database
+		q := u.Query()
+		q.Del("dbname")
+		q.Del("database")
+		u.RawQuery = q.Encode()
+		return u.String()
+	}
+	return dsn + " dbname=" + cfg.Database
 }

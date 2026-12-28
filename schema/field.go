@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"math"
 	"net/mail"
 	"slices"
@@ -87,6 +88,14 @@ func (f Field) accepts(value any) bool {
 	case "number":
 		var n float64
 		switch v := value.(type) {
+		case json.Number:
+			var err error
+			n, err = v.Float64()
+			if err != nil {
+				return false
+			}
+		case int64:
+			n = float64(v)
 		case int:
 			n = float64(v)
 		case uint64:
@@ -105,6 +114,8 @@ func (f Field) accepts(value any) bool {
 		return err == nil
 	case "enum":
 		return isString && slices.Contains(f.Values, s)
+	case "reference":
+		return isString && len(s) == 36
 	case "object":
 		_, ok := value.(map[string]any)
 		return ok

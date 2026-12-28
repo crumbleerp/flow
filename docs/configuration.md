@@ -3,7 +3,7 @@
 **Implemented compiler.** Use `config.Load(path)` from Go. The
 [sales example](../examples/sales/flow.yaml) includes a
 [lead schema](../examples/sales/schemas/lead.yaml). Compilation works offline.
-It checks definitions only. Record mutations, permissions and execution of
+It checks definitions only. See [records](records.md) for creation and entry assignments. Permissions and other
 stage effects belong to later milestones. Other design pages show proposed
 syntax that this compiler rejects.
 
@@ -41,8 +41,8 @@ index and a unique email. At least one field is required.
 | --- | --- | --- |
 | `fields.<key>.type` | Required string | string, email, boolean, number, date, datetime, enum, array, object or reference |
 | `…required` | Boolean, false | Require a non-null persisted value. |
-| `…managed` | Boolean, false | Marks fields for engine writes only when the record API ships. |
-| `…default` | Optional typed literal | Future creation default. False, zero and empty string are explicit. No default for references. |
+| `…managed` | Boolean, false | Marks fields for engine writes only on creation. |
+| `…default` | Optional typed literal | Creation default. False, zero and empty string are explicit. No default for references. |
 | `…min` | Optional finite number | Inclusive lower bound for numbers only. |
 | `…values` | Required for enum only | Nonempty list of distinct nonblank strings. |
 | `…items` | Required for array only | string, boolean, number, date or datetime. Empty arrays allowed. |

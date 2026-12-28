@@ -6,6 +6,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | Start here | What you can learn |
 | --- | --- |
 | [CLI](cli.md) | Build, validate, plan and apply |
+| [Records](records.md) | Embedded creation, applied defaults and active placements |
 | [Configuration](configuration.md) | Implemented YAML fields, defaults and validation |
 | [Migrations](migrations.md) | PostgreSQL layout, locking, additive changes and integration tests |
 | [Foundation](foundation.md) | Storage, identifiers, migrations and implementation order |

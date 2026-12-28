@@ -1,0 +1,120 @@
+package flow
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/crumbleerp/flow/schema"
+	"github.com/jackc/pgx/v5"
+)
+
+type Create struct {
+	Stage  string
+	Fields Fields
+}
+
+func (r Records) Create(ctx context.Context, input Create) (Record, error) {
+	var result Record
+	err := r.app.run(ctx, func(s session) error {
+		b, ok := s.def.Boards[r.board]
+		if !ok {
+			return ErrBoard
+		}
+		var stage schema.Stage
+		for _, st := range b.Stages {
+			if st.ID == input.Stage || input.Stage == "" && st.Initial {
+				stage = st
+				break
+			}
+		}
+		if !stage.Entry.Create {
+			return ErrEntry
+		}
+		fields, err := s.def.Schemas[b.Schema].Prepare(input.Fields, stage.When.Enter.Set)
+		if err != nil {
+			return err
+		}
+		var id ID
+		if err := s.QueryRow(ctx, "INSERT INTO flow.records(schema) VALUES($1) RETURNING id::text", b.Schema).Scan(&id); err != nil {
+			return err
+		}
+		table := pgx.Identifier{"data", b.Schema}.Sanitize()
+		columns := []string{"id"}
+		for _, k := range slices.Sorted(maps.Keys(fields)) {
+			columns = append(columns, pgx.Identifier{k}.Sanitize())
+		}
+		names := strings.Join(columns, ",")
+		fields["id"] = id
+		if _, err := s.Exec(ctx, "INSERT INTO "+table+" ("+names+") SELECT "+names+" FROM jsonb_populate_record(NULL::"+table+", $1)", fields); err != nil {
+			return err
+		}
+		if err := s.lockBoard(ctx, r.board); err != nil {
+			return err
+		}
+		_, err = s.Exec(ctx, "INSERT INTO flow.placements(record,board,stage,position) SELECT $1,$2,$3,coalesce(max(position),0)+1 FROM flow.placements WHERE board=$2 AND stage=$3 AND completed IS NULL", id, r.board, stage.ID)
+		if err != nil {
+			return err
+		}
+		result, err = s.get(ctx, id)
+		if err != nil {
+			return err
+		}
+		return s.log(ctx, result, result, "record.created", "placement.created", "stage.entered")
+	})
+	if err != nil {
+		return Record{}, err
+	}
+	return result, nil
+}
+
+func (s session) lockBoard(ctx context.Context, board string) error {
+	_, err := s.Exec(ctx, "SELECT pg_advisory_xact_lock(2,hashtext($1))", board)
+	return err
+}
+
+func (a *App) Get(ctx context.Context, id ID) (Record, error) {
+	var result Record
+	err := a.run(ctx, func(s session) error {
+		var err error
+		result, err = s.get(ctx, id)
+		return err
+	})
+	if err != nil {
+		return Record{}, err
+	}
+	return result, nil
+}
+
+func (s session) get(ctx context.Context, id ID) (Record, error) {
+	rec := Record{ID: id}
+	err := s.QueryRow(ctx, "SELECT schema,version FROM flow.records WHERE id=$1 AND archived IS NULL AND deleted IS NULL FOR SHARE", id).Scan(&rec.Schema, &rec.Version)
+	if err != nil {
+		return rec, err
+	}
+	var data, placements []byte
+	table := pgx.Identifier{"data", rec.Schema}.Sanitize()
+	err = s.QueryRow(ctx, `SELECT to_jsonb(d)-'id'-'schema',
+ (SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'board',board,'stage',stage,'position',position::text) ORDER BY board),'[]')
+ FROM flow.placements WHERE record=d.id AND completed IS NULL) FROM `+table+" d WHERE d.id=$1", id).Scan(&data, &placements)
+	if err != nil {
+		return rec, err
+	}
+	if err = decode(data, &rec.Fields); err != nil {
+		return rec, err
+	}
+	maps.DeleteFunc(rec.Fields, func(_ string, v any) bool { return v == nil })
+	return rec, json.Unmarshal(placements, &rec.Placements)
+}
+
+func (s session) log(ctx context.Context, r Record, changes any, events ...string) error {
+	var op ID
+	if err := s.QueryRow(ctx, "INSERT INTO flow.history(record,version,actor,changes) VALUES($1,$2,$3,$4) RETURNING id::text", r.ID, r.Version, s.actor, changes).Scan(&op); err != nil {
+		return err
+	}
+	_, err := s.Exec(ctx, `INSERT INTO flow.outbox(operation,ordinal,event,payload)
+ SELECT $1,n,event,$2 FROM unnest($3::text[]) WITH ORDINALITY AS e(event,n)`, op, changes, events)
+	return err
+}
