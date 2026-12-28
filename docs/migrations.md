@@ -114,3 +114,27 @@ reservations, message and card indexes, cleanup state and a history target.
 Removing storage disables access without losing metadata. Re-enabling requires
 the same S3 configuration while any unpurged object exists. Moving files to
 a different location requires an explicit data migration.
+
+## Transition files
+
+A transition is a separate, single YAML document loaded by
+`config.LoadMigration(path)`. The parser accepts no includes, aliases,
+unknown keys, duplicates or nulls. Quote dates and timestamps. The required
+integer `from` identifies the installed positive configuration revision,
+independent of the engine revision and the YAML format version.
+`migrations` is a required nonempty list. Each item contains exactly one
+operation. All keys below are required and have no defaults.
+
+~~~yaml
+from: 1
+migrations:
+  - rename: {field: lead.email, to: contact}
+  - move: {board: sales, from: processing, to: reviewing}
+  - fill: {field: lead.source, value: website}
+~~~
+
+| Operation | Fields |
+| --- | --- |
+| `rename` | `field` is the original string `schema.key`. `to` is the new field key within that schema. |
+| `move` | `board` is the board ID. `from` and `to` are distinct stage IDs on that board. All three are strings. |
+| `fill` | `field` is a string `schema.key`. `value` is a literal matching the target field. False, zero, empty strings and empty arrays are values. |
