@@ -18,6 +18,9 @@ func envelope(e event.Event) object {
 		"operation": string(e.Operation), "ordinal": e.Ordinal, "actor": e.Actor,
 		"created": e.Created.UTC().Format(time.RFC3339Nano), "payload": e.Payload,
 	}
+	if e.Attachment != "" {
+		out["attachment"] = string(e.Attachment)
+	}
 	if e.Comment != "" {
 		out["comment"] = string(e.Comment)
 	}
@@ -25,7 +28,7 @@ func envelope(e event.Event) object {
 		out["record"] = string(e.Record)
 		if e.Relation != "" {
 			out["relation"] = string(e.Relation)
-		} else if e.Comment == "" {
+		} else if e.Comment == "" && e.Attachment == "" {
 			out["version"] = e.Version
 		}
 	}
@@ -64,15 +67,15 @@ func options(a object) (event.Options, error) {
 
 func events(def *g.SchemaDefinition, app *engine.App, cat engine.Catalog) {
 	t := &g.ObjectType{Name: "Event", Description: "Committed Flow event projected for the current session.", Fields: fields{
-		"id":        prop("id", required(g.IDType), "Stable event UUID for deduplication."),
-		"cursor":    prop("cursor", required(g.StringType), "Exclusive resume cursor as a decimal string."),
-		"name":      prop("name", required(g.StringType), "System or domain event name."),
-		"operation": prop("operation", g.IDType, "History operation UUID."),
-		"ordinal":   prop("ordinal", g.IntType, "One-based position in the operation."),
-		"actor":     prop("actor", g.StringType, "Actor at commit."),
-		"created":   prop("created", g.StringType, "UTC timestamp in RFC 3339 format."),
-		"payload":   prop("payload", jsonType, "Redacted change object for restricted roles."),
-		"comment":   prop("comment", g.IDType, "Message UUID for discussion events."),
+		"id":         prop("id", required(g.IDType), "Stable event UUID for deduplication."),
+		"cursor":     prop("cursor", required(g.StringType), "Exclusive resume cursor as a decimal string."),
+		"name":       prop("name", required(g.StringType), "System or domain event name."),
+		"operation":  prop("operation", g.IDType, "History operation UUID."),
+		"ordinal":    prop("ordinal", g.IntType, "One-based position in the operation."),
+		"actor":      prop("actor", g.StringType, "Actor at commit."),
+		"created":    prop("created", g.StringType, "UTC timestamp in RFC 3339 format."),
+		"payload":    prop("payload", jsonType, "Redacted change object for restricted roles."),
+		"attachment": prop("attachment", g.IDType, "Attachment UUID on file events."), "comment": prop("comment", g.IDType, "Message UUID for discussion events."),
 		"relation":  prop("relation", g.IDType, "Relation UUID on link creation and removal."),
 		"record":    prop("record", g.IDType, "Shared record UUID, absent for credential events."),
 		"version":   prop("version", g.IntType, "Committed record version if applicable."),

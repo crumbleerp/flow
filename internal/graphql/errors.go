@@ -2,10 +2,11 @@ package graphql
 
 import (
 	"errors"
-	"github.com/crumbleerp/flow/schema"
 	"strings"
 
 	"github.com/crumbleerp/flow/internal/engine"
+	"github.com/crumbleerp/flow/internal/storage"
+	"github.com/crumbleerp/flow/schema"
 )
 
 type failure struct {
@@ -18,6 +19,7 @@ func (f failure) Extensions() object { return object{"code": f.code} }
 
 func public(err error) error {
 	for code, target := range map[string]error{
+		"ATTACHMENTS_DISABLED": engine.ErrDisabled, "INVALID_ATTACHMENT": storage.ErrInvalid, "STORAGE_UNAVAILABLE": storage.ErrUnavailable,
 		"INVALID_INPUT":   engine.ErrReference,
 		"INVALID_COMMENT": engine.ErrComment, "RESOLVED": engine.ErrResolved,
 		"RELATION": engine.ErrRelation, "CYCLE": engine.ErrCycle, "CARDINALITY": engine.ErrCardinality,

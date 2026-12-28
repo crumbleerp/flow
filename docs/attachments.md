@@ -1,9 +1,8 @@
 # Attachments
 
-**Agreed scope.** A record owns a collection of files independently of its
+**Implemented in revision 9.** A record owns a collection of files independently of its
 comments. Messages in all four discussion scopes may contain ordered media.
-Both use the optional S3-compatible adapter bundled with Flow. The proposed
-link model and API examples below are design targets.
+Both use the optional S3-compatible adapter bundled with Flow.
 
 ## Choosing the owner
 
@@ -13,11 +12,11 @@ link model and API examples below are design targets.
 | Message | A marked-up draft in a legal reply | Only inside the authorized message thread |
 
 The same record in two pipelines has one file collection. Portals never copy
-objects. Record visibility plus file permissions govern listing and download.
+objects. Record visibility plus the files grant govern listing and download.
 Message media inherit the thread scope, including for instance and service
 chats that have no record. Never aggregate comment files into the card list.
 
-## Card example
+## Planned TypeScript example
 
 ~~~ts
 const files = flow.record(id).attachments
@@ -39,14 +38,13 @@ its audience. Sharing across scopes would require a separate authorized action.
 | `type` | Confirmed media type | Used to validate media parts on comments. |
 | `size` | Confirmed integer bytes | Available once verified. |
 | `author` | Identity ID from authenticated context | Uploader, independent of the record creator. |
-| `state` | Server-managed pending or ready | Only ready attachments appear in ordinary lists. |
+| Internal state | Pending or ready | Only ready attachments appear in ordinary lists. |
 
-Proposed retention: archive preserves file links for restore. Terminal soft
+Archive preserves file links for restore. Terminal soft
 deletion hides files from ordinary reads and retains references for audit.
-Do not treat a hidden record as an abandoned upload. Physical retention policy
-is still open. Emit attachment events only for committed changes.
+Do not treat a hidden record as an abandoned upload. See cleanup below for detached objects. Emit attachment events only for committed changes.
 
-## Storage in the Flow image
+## Storage configuration
 
 ~~~yaml
 storage:
@@ -57,20 +55,20 @@ storage:
     prefix: attachments/
 ~~~
 
-| Field under `storage.s3` | Proposed contract |
+| Field under `storage.s3` | Contract |
 | --- | --- |
 | `endpoint` | Optional URL for a compatible provider. Omit for the regional provider endpoint. |
 | `region` | Nonempty region string when enabled. |
 | `bucket` | Required existing bucket name when enabled. |
-| `prefix` | Optional object prefix, proposed default attachments/. |
+| `prefix` | Optional slash-terminated prefix up to 512 bytes. Use letters, digits, underscore and hyphen per segment. Defaults to attachments/. |
 
 Supply credentials through the server runtime. No credentials in workflow YAML,
-GraphQL results or the browser. The external bucket remains operator-managed.
+GraphQL results or the browser. Signed URLs include the access key ID and may include a temporary session token, never the secret key. The external bucket remains operator-managed.
 Omitting the entire block disables attachment operations. Distinguish this
 from invalid partial configuration, which should fail validation, and a
 temporary outage, which should leave text and existing thread structure readable.
 
-## Proposed lifecycle
+## Lifecycle
 
 1. Authorize the selected record or message scope. Allocate a pending
    attachment and an opaque object key with a short-lived upload URL.
@@ -84,10 +82,9 @@ temporary outage, which should leave text and existing thread structure readable
    Recheck references before cleanup. A database rollback cannot undo S3 I/O.
 
 Without S3, text replies work. Adding a card file or mixed comment returns
-a proposed `ATTACHMENTS_DISABLED` error without saving a partial message.
+an `ATTACHMENTS_DISABLED` error without saving a partial message.
 If storage is later removed, preserve metadata and render media unavailable.
-Upload size limits, accepted formats, retention and moderation permissions
-remain open.
+
 
 ## S3 transport
 

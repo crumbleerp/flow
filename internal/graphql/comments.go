@@ -14,6 +14,8 @@ func message(c engine.Comment) object {
 		part := object{"type": p.Type}
 		if p.Type == "text" {
 			part["text"] = p.Text
+		} else if p.Attachment != "" {
+			part["attachment"] = string(p.Attachment)
 		} else {
 			part["identity"] = string(p.Identity)
 		}
@@ -37,12 +39,12 @@ func message(c engine.Comment) object {
 func comments(app *engine.App, q, m fields) {
 	str, id, flag, num := required(g.StringType), required(g.IDType), required(g.BooleanType), required(g.IntType)
 	kind := required(enum("ScopeKind", []string{"instance", "service", "record", "placement"}))
-	part := required(enum("PartKind", []string{"text", "mention"}))
+	part := required(enum("PartKind", []string{"text", "mention", "image", "audio", "video", "file"}))
 	scope := &g.ObjectType{Name: "CommentScope", Fields: fields{
 		"type": prop("type", kind, "Inherited thread scope."), "id": prop("id", g.IDType, "Scope target except for instance."),
 	}}
 	content := &g.ObjectType{Name: "CommentPart", Fields: fields{
-		"type": prop("type", part, "Ordered content kind."), "text": prop("text", g.StringType, "Text body."), "identity": prop("identity", g.IDType, "Mentioned identity UUID."),
+		"type": prop("type", part, "Ordered content kind."), "text": prop("text", g.StringType, "Text body."), "attachment": prop("attachment", g.IDType, "Media attachment UUID."), "identity": prop("identity", g.IDType, "Mentioned identity UUID."),
 	}}
 	reaction := &g.ObjectType{Name: "Reaction", Fields: fields{
 		"symbol": prop("symbol", str, "Reaction symbol."), "count": prop("count", num, "Distinct participants."), "mine": prop("mine", flag, "Current actor reacted."),
@@ -89,7 +91,7 @@ func comments(app *engine.App, q, m fields) {
 		return out, nil
 	}}
 	body := input(required(list(&g.InputObjectType{Name: "PartInput", Fields: args{
-		"type": input(part, "Part kind."), "text": input(g.StringType, "Text part only."), "identity": input(g.IDType, "Mention part only."),
+		"type": input(part, "Part kind."), "text": input(g.StringType, "Text part only."), "attachment": input(g.IDType, "Confirmed media in this exact scope."), "identity": input(g.IDType, "Mention part only."),
 	}})), "One to 64 ordered parts.")
 	target["content"] = body
 	key := input(id, "Comment UUID.")
@@ -106,7 +108,7 @@ func comments(app *engine.App, q, m fields) {
 			var parts []engine.Part
 			for _, raw := range array(a["content"]) {
 				p, _ := raw.(object)
-				parts = append(parts, engine.Part{Type: text(p["type"]), Text: text(p["text"]), Identity: engine.ID(text(p["identity"]))})
+				parts = append(parts, engine.Part{Attachment: engine.ID(text(p["attachment"])), Type: text(p["type"]), Text: text(p["text"]), Identity: engine.ID(text(p["identity"]))})
 			}
 			var result engine.Comment
 			var err error

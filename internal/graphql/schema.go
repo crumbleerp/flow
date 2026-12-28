@@ -141,6 +141,7 @@ func build(app *engine.App, cat engine.Catalog) (*g.Schema, error) {
 	if cat.Discuss {
 		comments(app, q, m)
 	}
+	files(app, cat, q, m)
 	linked, links := relations(app, cat, q, m)
 	for id, b := range cat.Boards {
 		x := newBoard(app, id, b)

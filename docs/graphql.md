@@ -264,3 +264,44 @@ mutation React($id: ID!, $symbol: String!) {
 
 Replace id with the message UUID. Sending the same reaction twice under
 one identity leaves the count unchanged.
+
+## Files and media
+
+~~~graphql
+mutation {
+  upload(scope: {type: instance}, name: "test.txt", type: "text/plain", size: 5) {
+    id url
+  }
+}
+~~~
+
+Upload accepts a required FileScope, String name, String type and Int size.
+Use card with a record UUID for direct files. For messages use the exact
+thread scope, including record for a shared discussion. Supply scope.id for
+all except instance. PUT hello to the returned URL as text/plain. Then
+confirm the upload, changing the variable to its attachment UUID.
+
+~~~graphql
+mutation Confirm($id: ID!) {
+  confirm(id: $id) { id name size type author }
+}
+mutation Publish($id: ID!) {
+  post(scope: {type: instance}, content: [
+    {type: text, text: "Review"}
+    {type: file, attachment: $id}
+  ]) { id content { type attachment } }
+}
+query Download($id: ID!) {
+  file(id: $id) { name size type author }
+  download(id: $id) { url }
+}
+~~~
+
+Run each operation separately. Card files appear on confirmation under
+files(record: ID!, after: ID, limit: Int). Use the last file UUID and a
+limit of 1–1000 (default 100). The deleteFile(id: ID!) mutation returns
+the removed UUID. Message files require a post or edit and follow the
+discussion grants. Event.attachment exposes their UUID. See [storage
+limits](attachments.md). ATTACHMENTS_DISABLED means no active storage,
+INVALID_ATTACHMENT indicates a failed verification or invalid binding,
+STORAGE_UNAVAILABLE indicates a storage or credential failure.
