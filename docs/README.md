@@ -6,6 +6,7 @@ Design pages describe the planned engine and adapters. No SDK is released.
 | Start here | What you can learn |
 | --- | --- |
 | [CLI](cli.md) | Build, validate, plan and apply |
+| [GraphQL](graphql.md) | Authenticated HTTP, introspection, typed queries and mutations |
 | [Records](records.md) | Embedded creation, applied defaults and active placements |
 | [Expressions](expressions.md) | Typed predicates, operator precedence and missing values |
 | [Actions](actions.md) | Stage entry, exit, assignments and domain events |

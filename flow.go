@@ -3,9 +3,11 @@ package flow
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/crumbleerp/flow/event"
 	"github.com/crumbleerp/flow/internal/engine"
+	"github.com/crumbleerp/flow/internal/graphql"
 )
 
 // Open connects a trusted host to the applied configuration.
@@ -62,3 +64,6 @@ var (
 	ErrTransition     = engine.ErrTransition
 	ErrState          = engine.ErrState
 )
+
+// GraphQL returns a POST handler. Each request requires its own session bearer key.
+func GraphQL(app *App) http.Handler { return graphql.New(app) }
